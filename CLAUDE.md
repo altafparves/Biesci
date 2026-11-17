@@ -40,3 +40,4 @@ Whenever a session starts (especially if the user is **Deva** pulling the repo f
        - **Center (`Workshop Panel`):** Live feed of insight cards (`Topic Map`, `Lecturer Dossier`, `Exam Prediction`) + expandable `Practice Set` list
        - **Right (`Studio Panel`):** 4 on-demand generator buttons + dismissible post-upload Exam Context prompt card
      - **Settings (`/settings`):** Profile + Data & Privacy (Workspace ZIP export & account deletion)
+
