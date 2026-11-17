@@ -6,6 +6,15 @@
 > - Altaf Parves Shua Ilham (`24/536741/TK/59565`)  
 > **Status:** Architecture Discussion & Prototype Slicing Brief (Target: Live Prototype on **Vercel** by Next Week)
 
+> [!TIP]
+> ### 👋 Halo Deva! Cara Review Brief Ini Pakai Claude Code
+> Repo ini sudah dilengkapi **`CLAUDE.md`** dan custom slash command **`/review-rfc`** supaya **Claude Code** milikmu langsung paham konteks project Biesci dan isi brief ini.
+>
+> **Cara pakainya (cukup 1 langkah):**
+> 1. `git pull origin main` lalu buka terminal di folder repo ini dan jalankan `claude`.
+> 2. Ketik **`/review-rfc`** *(atau ketik: `"tolong baca README.md, kasih pendapatmu soal 4 opsi tech stack, lalu tanyakan keputusanku dan update Section 6 di README.md"`)*.
+> 3. Claude Code akan merangkum & memberi opini teknis soal Opsi **A, B, C, D**, menanyakan pilihan/komentarmu, lalu otomatis menulis hasilnya di **[Section 6 (Decision Log)](#6-team-review--decision-log-deva--claude-code-sign-off)** dan melakukan `git push` kembali ke repo ini.
+
 ---
 
 ## 1. Context & Immediate Goal (For Tomorrow's Sync)
@@ -178,3 +187,31 @@ Ask the lecturer **one question** in class: *"Pak/Bu, untuk deployment ke Vercel
 * **If `.NET` is required:** We use **Option C** (`Next.js` + `ASP.NET Core Web API`).
 * **If backend is flexible & we want the strongest AI/OCR pipeline:** We use **Option D** (`Next.js` + `Python FastAPI`).
 * **If we want the fastest single-repo shipping path:** We use **Option B** (`Full-Stack Next.js` + `Supabase`).
+
+---
+
+## 6. Team Review & Decision Log (Deva & Claude Code Sign-Off)
+
+> **Instructions for Deva / Deva's Claude Code Agent:**  
+> Run `/review-rfc` in Claude Code (or edit this section directly) to check your selections below, add your comments + Claude Code's architectural notes, and push back to `origin/main`.
+
+### 6.1 Frontend Lock-In for Next Week's Prototype
+- [x] **Altaf:** Agree — Lock `Next.js (App Router, TypeScript) + Tailwind CSS` deployed on **Vercel** for Phase 1 Prototype.
+- [ ] **Deva:** Agree — Lock `Next.js (App Router, TypeScript) + Tailwind CSS` on **Vercel** *(or write counter-proposal below)*.
+
+### 6.2 Preferred Backend Architecture Vote (Phase 2)
+*Check one or rank your top choices:*
+- [ ] **Option B:** Full-Stack `Next.js` on Vercel + `Supabase` *(1 Repo, Fastest Delivery)*
+- [ ] **Option C:** Hybrid `Next.js` (Vercel) + `ASP.NET Core Web API` (Render/Azure) *(If `.NET` is required by lecturer)*
+- [ ] **Option D:** AI Best-Practice `Next.js` (Vercel) + `FastAPI (Python)` (Render/Railway) *(Best for PDF/HEIC OCR & Pydantic LLM)*
+- [ ] **Option A:** Full Microsoft `Blazor` + `ASP.NET Core Web API`
+
+### 6.3 Deva's Comments & Task Split Notes
+> _**(Deva / Claude Code: Write Deva's feedback, questions, and preferred task split here...)**_
+> - **Status:** Pending Deva's review
+> - **Deva's Notes:** `TBD`
+> - **Preferred Slicing / Task Division:** `TBD`
+
+### 6.4 Claude Code Agent's Architectural Assessment (From Deva's Session)
+> _**(Claude Code: Leave your brief independent technical critique of Options A–D here when reviewing with Deva...)**_
+> - **Agent Review:** `Pending /review-rfc execution`
