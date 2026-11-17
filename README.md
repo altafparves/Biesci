@@ -6,15 +6,6 @@
 > - Altaf Parves Shua Ilham (`24/536741/TK/59565`)  
 > **Status:** Architecture Discussion & Prototype Slicing Brief (Target: Live Prototype on **Vercel** by Next Week)
 
-> [!TIP]
-> ### 👋 Halo Deva! Cara Review Brief Ini Pakai Claude Code
-> Repo ini sudah dilengkapi **`CLAUDE.md`** dan custom slash command **`/review-rfc`** supaya **Claude Code** milikmu langsung paham konteks project Biesci dan isi brief ini.
->
-> **Cara pakainya (cukup 1 langkah):**
-> 1. `git pull origin main` lalu buka terminal di folder repo ini dan jalankan `claude`.
-> 2. Ketik **`/review-rfc`** *(atau ketik: `"tolong baca README.md, kasih pendapatmu soal 4 opsi tech stack, lalu tanyakan keputusanku dan update Section 6 di README.md"`)*.
-> 3. Claude Code akan merangkum & memberi opini teknis soal Opsi **A, B, C, D**, menanyakan pilihan/komentarmu, lalu otomatis menulis hasilnya di **[Section 6 (Decision Log)](#6-team-review--decision-log-deva--claude-code-sign-off)** dan melakukan `git push` kembali ke repo ini.
-
 ---
 
 ## 1. Context & Immediate Goal (For Tomorrow's Sync)
