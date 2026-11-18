@@ -9,3 +9,4 @@ Directory ini disiapkan untuk **Backend Service Biesci** pada skema **Root-Front
   3. *(Jika **Option B Full-Stack Next.js** yang dipilih, API cukup menggunakan `src/app/api/v1/*` di Next.js dan folder `backend/` ini bisa dihapus).*
 
 > **CI/CD Ready:** `.github/workflows/ci.yml` sudah dikonfigurasi untuk otomatis mendeteksi dan mengetes `backend/` begitu file `requirements.txt` (FastAPI) atau `.csproj` (.NET) ditambahkan.
+
