@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Design tokens extracted from Figma (Biesci altop / Prototype) */
+:root {
+  --bg: #e8f6fb;
+  --surface: #ffffff;
+  --ink: #141414;
+  --muted: #5c666e;
+  --line: #bcccdc;
+  --brand: #019acd;
+  --accent: #ffcd2a;
+  --danger-bg: #fde3e1;
+  --success-bg: #d9f2e3;
+  --warn-bg: #fff1b8;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-accent: var(--accent);
+  --color-danger-bg: var(--danger-bg);
+  --color-success-bg: var(--success-bg);
+  --color-warn-bg: var(--warn-bg);
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
