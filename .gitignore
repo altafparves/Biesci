@@ -1,11 +1,35 @@
+# macOS / OS
 .DS_Store
+
+# Claude / AI Agent local state
 .claude/settings.local.json
 .figma-inspect/
+
+# Next.js / Node.js (Root Frontend)
 node_modules/
 .next/
 out/
 dist/
 build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment variables (NEVER COMMIT SECRETS)
 .env
 .env*.local
 
+# Python / FastAPI (backend/)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+backend/.venv/
+backend/venv/
+.pytest_cache/
+
+# .NET / C# (if Option C is chosen in backend/)
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo

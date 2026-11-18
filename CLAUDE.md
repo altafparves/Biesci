@@ -1,30 +1,75 @@
 # CLAUDE.md — Biesci Project & Agent Instructions
 
-Welcome, Claude Code! You are working on **Biesci** (Web Application Development — DTETI UGM, **Group Hallow**: **Deva Zukananda** & **Altaf Parves Shua Ilham**).
+Welcome, Claude Code (and any AI coding agent)! You are working on **Biesci** (Web Application Development — DTETI UGM, **Group Hallow**: **Deva Zukananda** & **Altaf Parves Shua Ilham**).
 
 ---
 
-## 🚨 MANDATORY FIRST ACTION (ACTIVE RFC REVIEW)
+## 🛑 HARD RULE #1: GIT BRANCHING & STAGING WORKFLOW (NEVER PUSH TO `main`)
 
-We are currently in the **Architecture & Tech Stack Decision Phase** before scaffolding the codebase and slicing the Figma prototype for next week's deployment on **Vercel**.
+> [!CAUTION]
+> **DILARANG KERAS (`STRICTLY FORBIDDEN`) melakukan `git push origin main` secara langsung!**
+> Branch `main` dikunci oleh GitHub Branch Protection & `.githooks/pre-push`.
 
-Whenever a session starts (especially if the user is **Deva** pulling the repo for the first time):
+### Aturan Branching Wajib:
+1. **`dev` (Default Integration / Staging Branch):**
+   - **Semua kerjaan harian (Frontend Next.js maupun Backend) WAJIB dipusatkan ke branch `dev`** (atau melalui branch fitur `feat/<nama-fitur>` lalu merge/PR ke `dev`).
+   - Setiap push ke `dev` akan otomatis menjalankan **GitHub Actions CI** (`lint`, `typecheck`, `build`) dan ter-deploy ke **Vercel Staging/Preview URL**.
+2. **`main` (Production / Milestone Release Only):**
+   - Branch `main` **HANYA** boleh di-update lewat **Pull Request dari `dev` → `main`** ketika **1 Milestone sudah 100% selesai, stabil, lulus CI, dan disetujui bersama (Deva & Altaf)**.
+   - Jangan pernah bekerja langsung di `main` atau melakukan direct push ke `main`.
+3. **Setup Git Hook Lokal (Wajib dijalankan sekali):**
+   ```bash
+   git config core.hooksPath .githooks
+   ```
 
-1. **Read `README.md` in full** before doing anything else.
-2. **Give an Objective Architectural Review:**
-   - Briefly summarize the core proposal in `README.md` (locking **Next.js + Tailwind CSS on Vercel** for the frontend so we can slice the Figma prototype by next week, while choosing between **Option A, B, C, or D** for the backend).
-   - Provide your own honest, technical critique as Claude on the 4 options (`Option A: Full Microsoft Blazor+.NET`, `Option B: Full-Stack Next.js`, `Option C: Hybrid Next.js + ASP.NET Core API`, `Option D: Next.js + Python FastAPI`) given Biesci's workload (PDF/JPG/PNG/HEIC exam upload, OCR layout extraction, LLM confidence tagging, 3-panel Workspace UI, and 1-week prototype deadline).
-3. **Interview Deva for His Decision & Comments:**
-   Ask Deva:
-   - Does he agree with locking **Next.js (App Router, TypeScript) + Tailwind CSS on Vercel** for next week's UI prototype?
-   - Which backend option (`B`, `C`, `D`, or `A`) does he prefer (both for the prototype and final build)?
-   - How would he like to split the Figma slicing / setup tasks between Deva & Altaf?
-   - Any additional concerns, ideas, or changes to the RFC?
-4. **Record & Push the Decision:**
-   - Once Deva answers, **edit Section 6 (`## 6. Team Review & Decision Log`) in `README.md`** to fill in Deva's checkboxes, comments, and your (Claude Code's) technical notes.
-   - Commit the updated `README.md` (e.g., `docs: add Deva's architecture review and sign-off`) and run `git push origin main` so Altaf can see the result immediately.
+### 🛠️ Jika Deva Sudah Terlanjur Membuat File Next.js di Lokal pada Branch `main`:
+Jangan hapus kerjaanmu! Jalankan perintah ini untuk memindahkan seluruh kerjaan Next.js (`src/`, `public/`, `package.json`, dll.) ke branch `dev` dengan aman tanpa konflik:
+```bash
+# 1. Simpan sementara file kerjaan lokal (termasuk untracked files)
+git stash -u
 
-*(Tip: The user can also trigger this workflow anytime by typing `/review-rfc` in Claude Code.)*
+# 2. Tarik update terbaru dan pindah ke branch dev
+git fetch origin
+git checkout -B dev origin/dev
+
+# 3. Kembalikan semua file kerjaan Next.js ke atas branch dev
+git stash pop
+
+# 4. Aktifkan git hook pelindung main
+git config core.hooksPath .githooks
+
+# 5. Stage, commit, dan push ke origin/dev (JANGAN push .env.local!)
+git add .
+git commit -m "feat(fe): initial Next.js + Tailwind scaffold and components"
+git push -u origin dev
+```
+
+---
+
+## 🏗️ MONOREPO DIRECTORY ARCHITECTURE (Root Frontend + `/backend`)
+
+Karena Deva sudah men-scaffold **Next.js + Tailwind CSS langsung di Root Directory (`/`)**, kita menggunakan struktur **Zero-Friction Hybrid Monorepo** agar kerjaan Deva tidak perlu dipindah-pindah dan **Vercel langsung jalan out-of-the-box**:
+
+```text
+Biesci/
+├── src/                  # [FRONTEND] Next.js App Router (Deva & Altaf)
+├── public/               # [FRONTEND] Static assets
+├── package.json          # [FRONTEND] Next.js + Tailwind dependencies (Vercel auto-detects root)
+├── next.config.ts        # [FRONTEND] Next.js config
+├── backend/              # [BACKEND] Isolated Backend Service (FastAPI Python atau ASP.NET Core)
+│   └── README.md         # Tempat Altaf menaruh FastAPI (app/, requirements.txt) atau .NET API
+├── .github/workflows/
+│   └── ci.yml            # [CI/CD] Auto-check Frontend (Next.js) & Backend (FastAPI / .NET)
+└── .githooks/
+    └── pre-push          # [GUARDRAIL] Memblokir git push langsung ke main
+```
+
+---
+
+## 📋 ACTIVE RFC REVIEW (IF NOT YET SIGNED OFF)
+
+1. Read `README.md` Section 6 (`## 6. Team Review & Decision Log`).
+2. If Deva's sign-off is still blank, summarize the architecture options (`Option B: Full-Stack Next.js`, `Option C: Next.js + ASP.NET Core`, `Option D: Next.js + FastAPI`), fill in Deva's choices in `README.md`, and push to **`origin dev`** (NOT `main`!).
 
 ---
 
@@ -40,4 +85,3 @@ Whenever a session starts (especially if the user is **Deva** pulling the repo f
        - **Center (`Workshop Panel`):** Live feed of insight cards (`Topic Map`, `Lecturer Dossier`, `Exam Prediction`) + expandable `Practice Set` list
        - **Right (`Studio Panel`):** 4 on-demand generator buttons + dismissible post-upload Exam Context prompt card
      - **Settings (`/settings`):** Profile + Data & Privacy (Workspace ZIP export & account deletion)
-

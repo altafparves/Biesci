@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Biesci Git Guardrail: Block direct pushes to 'main' branch
+
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo ""
+    echo "=================================================================="
+    echo "❌ ERROR: Direct push to 'main' is BLOCKED by Biesci workflow rules!"
+    echo "=================================================================="
+    echo "👉 All daily work MUST go to 'dev' (staging) or 'feat/*' branches."
+    echo "👉 'main' is strictly reserved for Milestone Releases via Pull Request."
+    echo ""
+    echo "How to push your changes properly:"
+    echo "  1. git checkout -B dev"
+    echo "  2. git push -u origin dev"
+    echo "=================================================================="
+    echo ""
+    exit 1
+  fi
+done
+
+exit 0

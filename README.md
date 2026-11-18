@@ -181,28 +181,62 @@ Ask the lecturer **one question** in class: *"Pak/Bu, untuk deployment ke Vercel
 
 ---
 
-## 6. Team Review & Decision Log (Deva & Claude Code Sign-Off)
+## 6. Git Branching, Staging (`dev`), & Monorepo Rules
+
+> [!CAUTION]
+> **DILARANG PUSH LANGSUNG KE `main` (`git push origin main` IS BLOCKED).**  
+> Semua pekerjaan harian (Frontend maupun Backend) **wajib dipusatkan di branch `dev`** atau melalui branch fitur (`feat/*`) yang di-merge ke `dev`.
+
+### 6.1 Branching & Milestone Rules
+```mermaid
+flowchart LR
+    F["feat/* atau fix/*\n(Kerjaan harian Deva & Altaf)"] -->|"Push / PR + CI Pass"| DEV["dev (Staging)\nPusat integrasi harian"]
+    DEV -->|"PR per Milestone\n(Harus beres & di-acc bersama)"| MAIN["main (Production)\nFinal & Stabil"]
+```
+- **`dev` (Staging / Active Development):** Tempat seluruh commit integrasi harian. Setiap push ke `dev` otomatis memicu **GitHub Actions CI** (`lint`, `typecheck`, `build`) dan membuat **Vercel Staging Preview**.
+- **`main` (Production / Milestone Release):** Hanya untuk rilis **per Milestone** yang sudah beres 100% dan dites di `dev`. Update ke `main` **hanya boleh lewat Pull Request (`dev` → `main`)**.
+- **Cara migrasi kerjaan lokal Deva (Next.js di root) ke `dev`:**
+  ```bash
+  git stash -u
+  git fetch origin
+  git checkout -B dev origin/dev
+  git stash pop
+  git config core.hooksPath .githooks
+  git add .
+  git commit -m "feat(fe): initial Next.js + Tailwind scaffold"
+  git push -u origin dev
+  ```
+
+### 6.2 Hybrid Monorepo Structure (Root Next.js + `/backend`)
+Agar kerjaan Next.js Deva di root directory (`src/`, `public/`, `package.json`) tidak perlu dipindah dan langsung jalan di Vercel tanpa ubah setting Root Directory, sedangkan backend tetap rapi dalam 1 repo:
+- **`/` (Root):** Frontend `Next.js (App Router, TypeScript) + Tailwind CSS`
+- **`/backend`:** Isolated Backend Service (siap diisi **FastAPI Python** atau **ASP.NET Core C#** setelah konfirmasi dosen)
+- **`/.github/workflows/ci.yml`:** Pipeline CI otomatis untuk Frontend & Backend
+
+---
+
+## 7. Team Review & Decision Log (Deva & Claude Code Sign-Off)
 
 > **Instructions for Deva / Deva's Claude Code Agent:**  
-> Run `/review-rfc` in Claude Code (or edit this section directly) to check your selections below, add your comments + Claude Code's architectural notes, and push back to `origin/main`.
+> Run `/review-rfc` in Claude Code (or edit this section directly) to check your selections below, add your comments + Claude Code's architectural notes, and push back to **`origin/dev`** (NOT `main`).
 
-### 6.1 Frontend Lock-In for Next Week's Prototype
+### 7.1 Frontend Lock-In for Next Week's Prototype
 - [x] **Altaf:** Agree — Lock `Next.js (App Router, TypeScript) + Tailwind CSS` deployed on **Vercel** for Phase 1 Prototype.
-- [ ] **Deva:** Agree — Lock `Next.js (App Router, TypeScript) + Tailwind CSS` on **Vercel** *(or write counter-proposal below)*.
+- [x] **Deva:** Agree — Lock `Next.js (App Router, TypeScript) + Tailwind CSS` on **Vercel** *(already scaffolding in root)*.
 
-### 6.2 Preferred Backend Architecture Vote (Phase 2)
+### 7.2 Preferred Backend Architecture Vote (Phase 2)
 *Check one or rank your top choices:*
 - [ ] **Option B:** Full-Stack `Next.js` on Vercel + `Supabase` *(1 Repo, Fastest Delivery)*
 - [ ] **Option C:** Hybrid `Next.js` (Vercel) + `ASP.NET Core Web API` (Render/Azure) *(If `.NET` is required by lecturer)*
 - [ ] **Option D:** AI Best-Practice `Next.js` (Vercel) + `FastAPI (Python)` (Render/Railway) *(Best for PDF/HEIC OCR & Pydantic LLM)*
 - [ ] **Option A:** Full Microsoft `Blazor` + `ASP.NET Core Web API`
 
-### 6.3 Deva's Comments & Task Split Notes
+### 7.3 Deva's Comments & Task Split Notes
 > _**(Deva / Claude Code: Write Deva's feedback, questions, and preferred task split here...)**_
 > - **Status:** Pending Deva's review
 > - **Deva's Notes:** `TBD`
 > - **Preferred Slicing / Task Division:** `TBD`
 
-### 6.4 Claude Code Agent's Architectural Assessment (From Deva's Session)
+### 7.4 Claude Code Agent's Architectural Assessment (From Deva's Session)
 > _**(Claude Code: Leave your brief independent technical critique of Options A–D here when reviewing with Deva...)**_
 > - **Agent Review:** `Pending /review-rfc execution`

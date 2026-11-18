@@ -1,0 +1,103 @@
+name: Biesci CI Pipeline
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-ci:
+    name: Frontend (Next.js + TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if Next.js frontend exists
+        id: check_fe
+        run: |
+          if [ -f "package.json" ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "workdir=." >> $GITHUB_OUTPUT
+          elif [ -f "apps/web/package.json" ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "workdir=apps/web" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Node.js 20
+        if: steps.check_fe.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: ${{ steps.check_fe.outputs.workdir }}/package-lock.json
+
+      - name: Install Dependencies
+        if: steps.check_fe.outputs.exists == 'true'
+        working-directory: ${{ steps.check_fe.outputs.workdir }}
+        run: npm ci
+
+      - name: Run ESLint
+        if: steps.check_fe.outputs.exists == 'true'
+        working-directory: ${{ steps.check_fe.outputs.workdir }}
+        run: npm run lint --if-present
+
+      - name: Run TypeScript Typecheck
+        if: steps.check_fe.outputs.exists == 'true'
+        working-directory: ${{ steps.check_fe.outputs.workdir }}
+        run: npx tsc --noEmit
+
+      - name: Build Next.js App
+        if: steps.check_fe.outputs.exists == 'true'
+        working-directory: ${{ steps.check_fe.outputs.workdir }}
+        run: npm run build
+
+  backend-ci:
+    name: Backend (FastAPI / .NET Optional)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Backend Stack
+        id: check_be
+        run: |
+          if [ -f "backend/requirements.txt" ] || [ -f "backend/pyproject.toml" ]; then
+            echo "stack=python" >> $GITHUB_OUTPUT
+          elif compgen -G "backend/*.sln" > /dev/null || compgen -G "backend/**/*.csproj" > /dev/null; then
+            echo "stack=dotnet" >> $GITHUB_OUTPUT
+          else
+            echo "stack=none" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Python 3.12 (FastAPI)
+        if: steps.check_be.outputs.stack == 'python'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install & Check FastAPI Backend
+        if: steps.check_be.outputs.stack == 'python'
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f "requirements.txt" ]; then pip install -r requirements.txt; fi
+          python -m compileall .
+
+      - name: Setup .NET 8 (ASP.NET Core)
+        if: steps.check_be.outputs.stack == 'dotnet'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build .NET Backend
+        if: steps.check_be.outputs.stack == 'dotnet'
+        working-directory: backend
+        run: dotnet build --configuration Release
