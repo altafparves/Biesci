@@ -8,12 +8,12 @@ You are helping **Deva** review the Biesci Tech Stack & Architecture RFC drafted
 
 2. **Ask Deva for His Input:**
    Ask Deva clearly:
-   - **Q1 (Frontend):** Setuju pakai **Next.js + Tailwind CSS (deploy di Vercel)** untuk kejar prototype minggu depan?
-   - **Q2 (Backend Direction):** Dari **Opsi A, B, C, atau D**, mana yang paling cocok menurutmu (dan apakah perlu konfirmasi ke dosen soal kewajiban `.NET`)?
-   - **Q3 (Task Split & Notes):** Ada komentar tambahan atau pembagian tugas slicing halaman Figma (misal: Public/Home/Settings vs 3-Panel Workspace) yang diinginkan?
+   - **Q1 (Frontend):** Do you agree with locking **Next.js + Tailwind CSS (deployed on Vercel)** for next week's prototype?
+   - **Q2 (Backend Direction):** Between **Options A, B, C, and D**, which backend architecture do you prefer (and should we confirm the `.NET` requirement with the lecturer first)?
+   - **Q3 (Task Split & Notes):** Any additional comments or preferred task split for Figma slicing (e.g., Public/Home/Settings vs. 3-Panel Workspace)?
 
 3. **Update `README.md` & Push to `dev` (NEVER `main`):**
-   After Deva replies, update **`## 6. Team Review & Decision Log (Deva & Claude Code Sign-Off)`** in `README.md` with:
+   After Deva replies, update **`## 7. Team Review & Decision Log (Deva & Claude Code Sign-Off)`** in `README.md` with:
    - Deva's selected checkboxes (`[x]`)
    - Deva's comments/notes
    - Claude Code's brief architectural review note

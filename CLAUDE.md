@@ -7,38 +7,38 @@ Welcome, Claude Code (and any AI coding agent)! You are working on **Biesci** (W
 ## 🛑 HARD RULE #1: GIT BRANCHING & STAGING WORKFLOW (NEVER PUSH TO `main`)
 
 > [!CAUTION]
-> **DILARANG KERAS (`STRICTLY FORBIDDEN`) melakukan `git push origin main` secara langsung!**
-> Branch `main` dikunci oleh GitHub Branch Protection & `.githooks/pre-push`.
+> **DIRECT PUSHES TO `main` (`git push origin main`) ARE STRICTLY FORBIDDEN!**
+> The `main` branch is protected by `.githooks/pre-push` and reserved exclusively for verified Milestone releases.
 
-### Aturan Branching Wajib:
+### Mandatory Branching Rules:
 1. **`dev` (Default Integration / Staging Branch):**
-   - **Semua kerjaan harian (Frontend Next.js maupun Backend) WAJIB dipusatkan ke branch `dev`** (atau melalui branch fitur `feat/<nama-fitur>` lalu merge/PR ke `dev`).
-   - Setiap push ke `dev` akan otomatis menjalankan **GitHub Actions CI** (`lint`, `typecheck`, `build`) dan ter-deploy ke **Vercel Staging/Preview URL**.
-2. **`main` (Production / Milestone Release Only):**
-   - Branch `main` **HANYA** boleh di-update lewat **Pull Request dari `dev` → `main`** ketika **1 Milestone sudah 100% selesai, stabil, lulus CI, dan disetujui bersama (Deva & Altaf)**.
-   - Jangan pernah bekerja langsung di `main` atau melakukan direct push ke `main`.
-3. **Setup Git Hook Lokal (Wajib dijalankan sekali):**
+   - **All daily work (both Next.js Frontend and Backend) MUST be pushed or merged to `dev`** (either directly or via feature branches `feat/<feature-name>` merged into `dev`).
+   - Every push to `dev` automatically triggers **GitHub Actions CI** (`lint`, `typecheck`, `build`) and deploys to the **Vercel Staging/Preview environment**.
+2. **`main` (Production / Milestone Releases Only):**
+   - The `main` branch may **ONLY** be updated via a **Pull Request from `dev` → `main`** when a complete **Milestone** is 100% finished, tested on `dev`, passing all CI checks, and approved by both Deva and Altaf.
+   - Never work directly on `main` and never run `git push origin main`.
+3. **Activate Local Git Hook (Run once per clone):**
    ```bash
    git config core.hooksPath .githooks
    ```
 
-### 🛠️ Jika Deva Sudah Terlanjur Membuat File Next.js di Lokal pada Branch `main`:
-Jangan hapus kerjaanmu! Jalankan perintah ini untuk memindahkan seluruh kerjaan Next.js (`src/`, `public/`, `package.json`, dll.) ke branch `dev` dengan aman tanpa konflik:
+### 🛠️ If Deva Already Created Local Next.js Files While on `main`:
+Do not delete any local files! Run these exact commands to safely move all local Next.js work (`src/`, `public/`, `package.json`, etc.) onto `dev` without conflicts:
 ```bash
-# 1. Simpan sementara file kerjaan lokal (termasuk untracked files)
+# 1. Temporarily stash all local changes (including untracked files)
 git stash -u
 
-# 2. Tarik update terbaru dan pindah ke branch dev
+# 2. Fetch latest remote branches and switch to dev
 git fetch origin
 git checkout -B dev origin/dev
 
-# 3. Kembalikan semua file kerjaan Next.js ke atas branch dev
+# 3. Restore all local Next.js files on top of dev
 git stash pop
 
-# 4. Aktifkan git hook pelindung main
+# 4. Activate the pre-push hook that protects main
 git config core.hooksPath .githooks
 
-# 5. Stage, commit, dan push ke origin/dev (JANGAN push .env.local!)
+# 5. Stage, commit, and push to origin/dev (NEVER commit .env.local!)
 git add .
 git commit -m "feat(fe): initial Next.js + Tailwind scaffold and components"
 git push -u origin dev
@@ -48,7 +48,7 @@ git push -u origin dev
 
 ## 🏗️ MONOREPO DIRECTORY ARCHITECTURE (Root Frontend + `/backend`)
 
-Karena Deva sudah men-scaffold **Next.js + Tailwind CSS langsung di Root Directory (`/`)**, kita menggunakan struktur **Zero-Friction Hybrid Monorepo** agar kerjaan Deva tidak perlu dipindah-pindah dan **Vercel langsung jalan out-of-the-box**:
+Because Deva has already scaffolded **Next.js + Tailwind CSS directly in the Root Directory (`/`)**, we use a **Zero-Friction Hybrid Monorepo** layout so Deva's frontend files stay where they are and **Vercel works out-of-the-box with zero configuration**:
 
 ```text
 Biesci/
@@ -56,20 +56,20 @@ Biesci/
 ├── public/               # [FRONTEND] Static assets
 ├── package.json          # [FRONTEND] Next.js + Tailwind dependencies (Vercel auto-detects root)
 ├── next.config.ts        # [FRONTEND] Next.js config
-├── backend/              # [BACKEND] Isolated Backend Service (FastAPI Python atau ASP.NET Core)
-│   └── README.md         # Tempat Altaf menaruh FastAPI (app/, requirements.txt) atau .NET API
+├── backend/              # [BACKEND] Isolated Backend Service (FastAPI Python or ASP.NET Core)
+│   └── README.md         # Dedicated subfolder for FastAPI (app/, requirements.txt) or .NET API
 ├── .github/workflows/
-│   └── ci.yml            # [CI/CD] Auto-check Frontend (Next.js) & Backend (FastAPI / .NET)
+│   └── ci.yml            # [CI/CD] Automated CI checks for Frontend (Next.js) & Backend (FastAPI / .NET)
 └── .githooks/
-    └── pre-push          # [GUARDRAIL] Memblokir git push langsung ke main
+    └── pre-push          # [GUARDRAIL] Blocks direct git push to main
 ```
 
 ---
 
 ## 📋 ACTIVE RFC REVIEW (IF NOT YET SIGNED OFF)
 
-1. Read `README.md` Section 6 (`## 6. Team Review & Decision Log`).
-2. If Deva's sign-off is still blank, summarize the architecture options (`Option B: Full-Stack Next.js`, `Option C: Next.js + ASP.NET Core`, `Option D: Next.js + FastAPI`), fill in Deva's choices in `README.md`, and push to **`origin dev`** (NOT `main`!).
+1. Read `README.md` Section 7 (`## 7. Team Review & Decision Log`).
+2. If Deva's sign-off is still incomplete, summarize the architecture options (`Option B: Full-Stack Next.js`, `Option C: Next.js + ASP.NET Core`, `Option D: Next.js + FastAPI`), ask Deva for his preferences, update Section 7 in `README.md`, and push to **`origin dev`** (NEVER `main`!).
 
 ---
 

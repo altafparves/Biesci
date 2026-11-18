@@ -184,18 +184,18 @@ Ask the lecturer **one question** in class: *"Pak/Bu, untuk deployment ke Vercel
 ## 6. Git Branching, Staging (`dev`), & Monorepo Rules
 
 > [!CAUTION]
-> **DILARANG PUSH LANGSUNG KE `main` (`git push origin main` IS BLOCKED).**  
-> Semua pekerjaan harian (Frontend maupun Backend) **wajib dipusatkan di branch `dev`** atau melalui branch fitur (`feat/*`) yang di-merge ke `dev`.
+> **DIRECT PUSHES TO `main` (`git push origin main`) ARE BLOCKED.**  
+> All daily development work (Frontend and Backend) **must be centralized in the `dev` branch** or via feature branches (`feat/*`) merged into `dev`.
 
 ### 6.1 Branching & Milestone Rules
 ```mermaid
 flowchart LR
-    F["feat/* atau fix/*\n(Kerjaan harian Deva & Altaf)"] -->|"Push / PR + CI Pass"| DEV["dev (Staging)\nPusat integrasi harian"]
-    DEV -->|"PR per Milestone\n(Harus beres & di-acc bersama)"| MAIN["main (Production)\nFinal & Stabil"]
+    F["feat/* or fix/*\n(Daily work by Deva & Altaf)"] -->|"Push / PR + CI Pass"| DEV["dev (Staging)\nCentral integration branch"]
+    DEV -->|"Milestone PR Only\n(Completed & approved by both)"| MAIN["main (Production)\nFinal & Stable"]
 ```
-- **`dev` (Staging / Active Development):** Tempat seluruh commit integrasi harian. Setiap push ke `dev` otomatis memicu **GitHub Actions CI** (`lint`, `typecheck`, `build`) dan membuat **Vercel Staging Preview**.
-- **`main` (Production / Milestone Release):** Hanya untuk rilis **per Milestone** yang sudah beres 100% dan dites di `dev`. Update ke `main` **hanya boleh lewat Pull Request (`dev` → `main`)**.
-- **Cara migrasi kerjaan lokal Deva (Next.js di root) ke `dev`:**
+- **`dev` (Staging / Active Development — Default Branch):** All ongoing commits and integrations happen here. Every push to `dev` automatically runs **GitHub Actions CI** (`lint`, `typecheck`, `build`) and deploys a **Vercel Staging Preview**.
+- **`main` (Production / Milestone Releases Only):** Reserved strictly for completed **Milestone releases** that have been verified on `dev`. Updates to `main` are **only allowed via Pull Request (`dev` → `main`)**.
+- **How to migrate existing local Next.js work from `main` to `dev`:**
   ```bash
   git stash -u
   git fetch origin
@@ -208,10 +208,10 @@ flowchart LR
   ```
 
 ### 6.2 Hybrid Monorepo Structure (Root Next.js + `/backend`)
-Agar kerjaan Next.js Deva di root directory (`src/`, `public/`, `package.json`) tidak perlu dipindah dan langsung jalan di Vercel tanpa ubah setting Root Directory, sedangkan backend tetap rapi dalam 1 repo:
+To keep Deva's root-level Next.js scaffold (`src/`, `public/`, `package.json`) untouched and working seamlessly on Vercel while supporting our backend in the same repository:
 - **`/` (Root):** Frontend `Next.js (App Router, TypeScript) + Tailwind CSS`
-- **`/backend`:** Isolated Backend Service (siap diisi **FastAPI Python** atau **ASP.NET Core C#** setelah konfirmasi dosen)
-- **`/.github/workflows/ci.yml`:** Pipeline CI otomatis untuk Frontend & Backend
+- **`/backend`:** Isolated Backend Service directory (ready for **FastAPI Python** or **ASP.NET Core C#** once confirmed with the lecturer)
+- **`/.github/workflows/ci.yml`:** Automated CI pipeline for both Frontend and Backend
 
 ---
 
