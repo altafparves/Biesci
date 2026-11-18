@@ -231,12 +231,15 @@ To keep Deva's root-level Next.js scaffold (`src/`, `public/`, `package.json`) u
 - [ ] **Option D:** AI Best-Practice `Next.js` (Vercel) + `FastAPI (Python)` (Render/Railway) *(Best for PDF/HEIC OCR & Pydantic LLM)*
 - [ ] **Option A:** Full Microsoft `Blazor` + `ASP.NET Core Web API`
 
+> **Backend vote deferred:** Deva will confirm the backend option later, after getting more information from the lecturer (is `.NET` required?). The prototype runs on mock data behind `src/lib/api.ts`, so the vote does not block Phase 1.
+
 ### 7.3 Deva's Comments & Task Split Notes
-> _**(Deva / Claude Code: Write Deva's feedback, questions, and preferred task split here...)**_
-> - **Status:** Pending Deva's review
-> - **Deva's Notes:** `TBD`
-> - **Preferred Slicing / Task Division:** `TBD`
+- **Status:** Frontend lock-in signed off; backend vote pending lecturer confirmation.
+- **Deva's Notes:** Wants more information from the lecturer before choosing a backend option.
+- **Preferred Slicing / Task Division:** Deva does **all of the Frontend** (Figma slicing in the root Next.js app). Altaf does the **Backend** (`/backend`, stack to be chosen after the backend vote).
 
 ### 7.4 Claude Code Agent's Architectural Assessment (From Deva's Session)
-> _**(Claude Code: Leave your brief independent technical critique of Options A–D here when reviewing with Deva...)**_
-> - **Agent Review:** `Pending /review-rfc execution`
+- **Agent Review:** Agree with locking Next.js + Tailwind on Vercel. Option A is the weakest fit (slowest Figma slicing, cannot run on Vercel). Option C is the safe choice if the lecturer requires `.NET`; Option D is the best technical fit for PDF/HEIC/OCR and validated LLM JSON; Option B is the simplest but limited by Vercel function timeouts for OCR/LLM jobs.
+- **Mitigation already in place:** The frontend only talks to `src/lib/api.ts` (mock data today), so whichever backend is chosen later requires no component changes.
+- **Suggested contract:** Since Deva owns the frontend and Altaf the backend, agree early on the `/api/v1` response shapes (start from `src/lib/types.ts`) so both sides can work in parallel.
+- **Status of the frontend:** Initial scaffold pushed to `dev` (`feat(fe): initial Next.js + Tailwind scaffold`) with the Workspace screen sliced (Sources, Topic map, Studio).
