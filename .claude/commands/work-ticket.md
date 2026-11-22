@@ -33,3 +33,4 @@ Follow this exact 3-tier workflow (`feat/*` -> `dev` -> `main`) for the selected
        --title "feat(fe): [FE-0X] <short summary>" \
        --body "Closes #<issue-number>"
      ```
+
