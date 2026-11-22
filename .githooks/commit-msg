@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Biesci Git Hook: Automatically strip AI Co-Authored-By trailers from commit messages
+
+COMMIT_MSG_FILE="$1"
+
+if [ -f "$COMMIT_MSG_FILE" ]; then
+  sed -i.bak -E '/^[Cc]o-[Aa]uthored-[Bb]y:.*(Claude|Anthropic|anthropic\.com|noreply@anthropic\.com)/d' "$COMMIT_MSG_FILE"
+  rm -f "${COMMIT_MSG_FILE}.bak"
+fi
+
+exit 0

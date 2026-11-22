@@ -4,20 +4,24 @@ Welcome, Claude Code (and any AI coding agent)! You are working on **Biesci** (W
 
 ---
 
-## 🛑 HARD RULE #1: GIT BRANCHING & STAGING WORKFLOW (NEVER PUSH TO `main`)
+## 🛑 HARD RULE #1: 3-TIER GIT WORKFLOW (`feat/*` → `dev` → `main`) & NO AI ATTRIBUTION
 
 > [!CAUTION]
-> **DIRECT PUSHES TO `main` (`git push origin main`) ARE STRICTLY FORBIDDEN!**
-> The `main` branch is protected by `.githooks/pre-push` and reserved exclusively for verified Milestone releases.
+> 1. **DIRECT PUSHES TO `main` (`git push origin main`) ARE STRICTLY FORBIDDEN!**
+> 2. **NEVER ADD `Co-Authored-By: Claude` OR ANY AI ATTRIBUTION TO COMMITS OR PRs!** Do not include `Co-Authored-By: ... <noreply@anthropic.com>` in any commit message.
 
-### Mandatory Branching Rules:
-1. **`dev` (Default Integration / Staging Branch):**
-   - **All daily work (both Next.js Frontend and Backend) MUST be pushed or merged to `dev`** (either directly or via feature branches `feat/<feature-name>` merged into `dev`).
-   - Every push to `dev` automatically triggers **GitHub Actions CI** (`lint`, `typecheck`, `build`) and deploys to the **Vercel Staging/Preview environment**.
-2. **`main` (Production / Milestone Releases Only):**
+### Mandatory 3-Tier Branching Rules:
+1. **`feat/<ticket-slug>` or `fix/<slug>` (Daily Ticket Work Branch):**
+   - Branch off `dev` for every ticket (e.g., `git checkout -b feat/fe-01-types-mock dev`).
+   - Run `npm run lint && npx tsc --noEmit && npm run build` before committing.
+   - Push `feat/*` to `origin` and open a Pull Request into **`dev`** referencing the issue (`Closes #N`).
+2. **`dev` (Staging / Integration Branch):**
+   - Receives Pull Requests from `feat/*` and `fix/*` branches.
+   - Every push/PR to `dev` automatically triggers **GitHub Actions CI** (`lint`, `typecheck`, `build`) and deploys to the **Vercel Staging/Preview environment**.
+3. **`main` (Production / Milestone Releases Only):**
    - The `main` branch may **ONLY** be updated via a **Pull Request from `dev` → `main`** when a complete **Milestone** is 100% finished, tested on `dev`, passing all CI checks, and approved by both Deva and Altaf.
    - Never work directly on `main` and never run `git push origin main`.
-3. **Activate Local Git Hook (Run once per clone):**
+4. **Activate Local Git Hooks (Run once per clone):**
    ```bash
    git config core.hooksPath .githooks
    ```
