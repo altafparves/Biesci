@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import type { Workspace } from "@/lib/types";
 import { useWorkspaces } from "@/lib/workspaceStore";
+import { AccountMenu } from "@/components/AccountMenu";
 import { SourcesPanel } from "./SourcesPanel";
 import { TopicMap } from "./TopicMap";
 import { LecturerDossier } from "./LecturerDossier";
@@ -27,7 +28,9 @@ export function WorkspaceView({ ws }: { ws: Workspace }) {
           ← Home
         </Link>
         <h1 className="font-serif text-[28px]">{ws.name}</h1>
-        <div className="ml-auto flex h-11 w-11 items-center justify-center rounded-full bg-line text-sm">AP</div>
+        <div className="ml-auto">
+          <AccountMenu />
+        </div>
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-[320px_1fr_320px]">
         <SourcesPanel ws={ws} />

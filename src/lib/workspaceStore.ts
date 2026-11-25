@@ -48,6 +48,16 @@ export function saveWorkspaces(list: Workspace[]) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+// Forgets every change and goes back to the mock workspaces (used when the account is deleted).
+export function resetWorkspaces() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Nothing stored that we could remove.
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
 // The workspaces to show: the stored list if the user changed anything, otherwise `initial`.
 export function useWorkspaces(initial: Workspace[]) {
   const raw = useSyncExternalStore(subscribe, readRaw, () => null);
