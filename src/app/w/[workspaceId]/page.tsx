@@ -6,6 +6,7 @@ import { TopicMap } from "@/components/workspace/TopicMap";
 import { LecturerDossier } from "@/components/workspace/LecturerDossier";
 import { ExamPrediction } from "@/components/workspace/ExamPrediction";
 import { EmptyWorkspaceState } from "@/components/workspace/EmptyWorkspaceState";
+import { PracticeSet } from "@/components/workspace/PracticeSet";
 import { StudioPanel } from "@/components/workspace/StudioPanel";
 
 // Prototype: workspaces come from mock data, so prerender them at build time.
@@ -41,6 +42,7 @@ export default async function WorkspacePage({
               {ws.topicMap.length > 0 && <TopicMap ws={ws} />}
               <LecturerDossier dossiers={ws.dossiers} />
               <ExamPrediction ws={ws} />
+              <PracticeSet questions={ws.practiceSet} />
             </>
           )}
         </div>
