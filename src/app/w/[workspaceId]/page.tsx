@@ -32,7 +32,7 @@ export default async function WorkspacePage({
         <h1 className="font-serif text-[28px]">{ws.name}</h1>
         <div className="ml-auto flex h-11 w-11 items-center justify-center rounded-full bg-line text-sm">AP</div>
       </header>
-      <div className="grid items-start gap-6 lg:grid-cols-[320px_1fr_272px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[320px_1fr_320px]">
         <SourcesPanel ws={ws} />
         <div className="space-y-6">
           {ws.files.length === 0 ? (
@@ -46,7 +46,7 @@ export default async function WorkspacePage({
             </>
           )}
         </div>
-        <StudioPanel />
+        <StudioPanel ws={ws} />
       </div>
     </main>
   );
