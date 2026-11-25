@@ -355,6 +355,7 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
 
       {/* F5: editable exam context */}
       <form
+        data-exam-context
         className="mt-6 rounded-2xl bg-bg p-4"
         onSubmit={(e) => {
           e.preventDefault();
