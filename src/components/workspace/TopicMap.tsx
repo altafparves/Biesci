@@ -1,4 +1,11 @@
-import type { Workspace } from "@/lib/types";
+"use client";
+
+import { useState } from "react";
+import type { TopicRow, Workspace } from "@/lib/types";
+
+type ExamTypeFilter = "All" | "Final" | "Midterm";
+
+const EXAM_TYPE_OPTIONS: ExamTypeFilter[] = ["All", "Final", "Midterm"];
 
 const cell: Record<number, string> = {
   0: "border border-dashed border-line text-line",
@@ -8,17 +15,66 @@ const cell: Record<number, string> = {
   4: "bg-brand text-white",
 };
 
+// Per-year counts of one topic for the selected filters. Without a filter the row's own totals are used.
+function filteredCounts(row: TopicRow, years: number[], examType: ExamTypeFilter, lecturer: string) {
+  if (examType === "All" && lecturer === "All") return row.counts;
+
+  const counts: Record<number, number> = {};
+  for (const year of years) {
+    counts[year] = (row.slices ?? [])
+      .filter((s) => (examType === "All" || s.examType === examType) && (lecturer === "All" || s.lecturer === lecturer))
+      .reduce((sum, s) => sum + (s.counts[year] ?? 0), 0);
+  }
+  return counts;
+}
+
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: T[];
+  value: T;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-2 text-[13px]">
+      <span className="text-muted">{label}</span>
+      <div className="flex rounded-full border border-brand/40 p-0.5">
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === value}
+            onClick={() => onChange(option)}
+            className={`rounded-full px-3 py-1.5 ${option === value ? "bg-brand text-white" : "text-ink"}`}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function TopicMap({ ws }: { ws: Workspace }) {
+  const [examType, setExamType] = useState<ExamTypeFilter>("All");
+  const [lecturer, setLecturer] = useState("All");
+
+  const lecturers = ["All", ...new Set(ws.topicMap.flatMap((row) => (row.slices ?? []).map((s) => s.lecturer)))];
+
   return (
     <section className="rounded-[28px] bg-surface p-6 shadow-sm">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-[22px]">Topic map</h2>
           <p className="text-[11px] text-muted">Questions per topic, by year</p>
         </div>
-        <div className="flex gap-2 text-[13px]">
-          <button className="rounded-full border border-brand/40 px-4 py-2">Exam type: Final ⌄</button>
-          <button className="rounded-full border border-brand/40 px-4 py-2">Lecturer: All ⌄</button>
+        <div className="flex flex-col items-end gap-2">
+          <Segmented label="Exam type" options={EXAM_TYPE_OPTIONS} value={examType} onChange={setExamType} />
+          <Segmented label="Lecturer" options={lecturers} value={lecturer} onChange={setLecturer} />
         </div>
       </div>
 
@@ -33,15 +89,17 @@ export function TopicMap({ ws }: { ws: Workspace }) {
           </div>
         ))}
         {ws.topicMap.map((row) => {
-          const never = Object.values(row.counts).every((c) => c === 0);
+          const counts = filteredCounts(row, ws.years, examType, lecturer);
+          const never = ws.years.every((y) => (counts[y] ?? 0) === 0);
+          const everyYear = ws.years.every((y) => (counts[y] ?? 0) > 0);
           return (
             <div key={row.topic} className="contents">
               <div className={`flex items-center gap-2 text-[15px] ${never ? "text-brand/60" : ""}`}>
-                {row.appearsEveryYear && <span className="h-2 w-2 rounded-full bg-accent" />}
+                {everyYear && <span className="h-2 w-2 rounded-full bg-accent" />}
                 {row.topic}
               </div>
               {ws.years.map((y) => {
-                const n = row.counts[y] ?? 0;
+                const n = counts[y] ?? 0;
                 return (
                   <div
                     key={y}
@@ -56,7 +114,7 @@ export function TopicMap({ ws }: { ws: Workspace }) {
         })}
       </div>
 
-      <div className="mt-5 flex items-center gap-4 text-[11px] text-muted">
+      <div className="mt-5 flex flex-wrap items-center gap-4 text-[11px] text-muted">
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-accent" /> Appears every year
         </span>

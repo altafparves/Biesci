@@ -40,10 +40,18 @@ export interface ExamContext {
   syllabus?: string;
 }
 
+// The questions of one topic that came from one exam type and one lecturer (used by the F6 filters).
+export interface TopicSlice {
+  examType: "Final" | "Midterm";
+  lecturer: string;
+  counts: Record<number, number>;
+}
+
 export interface TopicRow {
   topic: string;
   appearsEveryYear: boolean;
-  counts: Record<number, number>; // year -> question count
+  counts: Record<number, number>; // year -> question count, all exam types and lecturers
+  slices?: TopicSlice[]; // the same counts split by exam type and lecturer; they add up to `counts`
 }
 
 // F7: testing-style profile of one lecturer.
@@ -94,6 +102,7 @@ export interface Workspace {
   topicMap: TopicRow[];
   dossiers: LecturerDossier[];
   predictions: PredictedQuestion[];
+  predictionTotal?: number; // how many predictions exist in total; `predictions` holds only the top ones
   practiceSet: PracticeQuestion[];
 }
 
