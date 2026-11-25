@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getWorkspace, listWorkspaces } from "@/lib/api";
 import { SourcesPanel } from "@/components/workspace/SourcesPanel";
 import { TopicMap } from "@/components/workspace/TopicMap";
+import { LecturerDossier } from "@/components/workspace/LecturerDossier";
+import { ExamPrediction } from "@/components/workspace/ExamPrediction";
+import { EmptyWorkspaceState } from "@/components/workspace/EmptyWorkspaceState";
 import { StudioPanel } from "@/components/workspace/StudioPanel";
 
 // Prototype: workspaces come from mock data, so prerender them at build time.
@@ -31,7 +34,15 @@ export default async function WorkspacePage({
       <div className="grid items-start gap-6 lg:grid-cols-[320px_1fr_272px]">
         <SourcesPanel ws={ws} />
         <div className="space-y-6">
-          <TopicMap ws={ws} />
+          {ws.files.length === 0 ? (
+            <EmptyWorkspaceState />
+          ) : (
+            <>
+              {ws.topicMap.length > 0 && <TopicMap ws={ws} />}
+              <LecturerDossier dossiers={ws.dossiers} />
+              <ExamPrediction ws={ws} />
+            </>
+          )}
         </div>
         <StudioPanel />
       </div>

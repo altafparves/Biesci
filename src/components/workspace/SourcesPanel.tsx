@@ -258,7 +258,7 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
   }
 
   return (
-    <aside className="rounded-[28px] bg-surface p-6 shadow-sm">
+    <aside id="sources-panel" className="rounded-[28px] bg-surface p-6 shadow-sm">
       <div className="flex items-center justify-between">
         <h2 className="text-[22px]">Sources</h2>
         <Pill className="bg-bg text-muted">{files.length} files</Pill>
@@ -287,6 +287,7 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
         </span>
         <button
           type="button"
+          data-browse-files
           onClick={() => fileInput.current?.click()}
           className="rounded-full border border-brand/40 bg-surface px-3 py-1.5 text-[13px]"
         >

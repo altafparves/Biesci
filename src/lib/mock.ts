@@ -55,12 +55,35 @@ const algoFiles: ExamFile[] = [
 const countStatus = (files: ExamFile[], status: ExamFile["status"]) =>
   files.filter((f) => f.status === status).length;
 
+const SLICE_EXAM_TYPES = ["Final", "Midterm"] as const;
+const SLICE_LECTURERS = ["Dr. Lecturer A", "Dr. Lecturer B"];
+
+// Splits each topic's counts over exam type x lecturer so the TopicMap filters have data to work with.
+// The split is deterministic and always adds up to the original count.
+function withSlices(rows: TopicRow[]): TopicRow[] {
+  const combos = SLICE_EXAM_TYPES.flatMap((examType) => SLICE_LECTURERS.map((lecturer) => ({ examType, lecturer })));
+  return rows.map((row, rowIndex) => ({
+    ...row,
+    slices: combos.map(({ examType, lecturer }, k) => ({
+      examType,
+      lecturer,
+      counts: Object.fromEntries(
+        Object.entries(row.counts).map(([year, n]) => {
+          const extra = (k + rowIndex + Number(year)) % combos.length < n % combos.length ? 1 : 0;
+          return [year, Math.floor(n / combos.length) + extra];
+        }),
+      ),
+    })),
+  }));
+}
+
 // Builds a workspace whose file and status counts always match its file list.
 function withFileStats(
   base: Omit<Workspace, "fileCount" | "ready" | "needsReview" | "failed">,
 ): Workspace {
   return {
     ...base,
+    topicMap: withSlices(base.topicMap),
     fileCount: base.files.length,
     ready: countStatus(base.files, "done"),
     needsReview: countStatus(base.files, "needs_review"),
@@ -158,6 +181,7 @@ export const mockWorkspaces: Workspace[] = [
         signatureTopics: ["Graph Traversal", "Trees", "Greedy"],
       },
     ],
+    predictionTotal: 12,
     predictions: [
       {
         rank: 1,
