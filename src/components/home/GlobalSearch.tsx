@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { searchAcrossWorkspaces } from "@/lib/api";
+import type { SearchResult } from "@/lib/types";
+
+type FilterKey = "Course" | "Topic" | "Year" | "Lecturer";
+
+const FILTERS: FilterKey[] = ["Course", "Topic", "Year", "Lecturer"];
+
+// With a filter on, the query must match that one field of the result.
+function fieldOf(result: SearchResult, filter: FilterKey): string {
+  switch (filter) {
+    case "Course":
+      return result.workspaceName;
+    case "Topic":
+      return result.topic ?? "";
+    case "Year":
+      return String(result.year ?? "");
+    case "Lecturer":
+      return result.lecturer ?? "";
+  }
+}
+
+// F11: search questions and insights across every workspace.
+export function GlobalSearch() {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [filter, setFilter] = useState<FilterKey | null>(null);
+  const [open, setOpen] = useState(false);
+  const latest = useRef("");
+
+  async function runSearch(text: string) {
+    setQuery(text);
+    setOpen(true);
+    latest.current = text;
+    const found = await searchAcrossWorkspaces(text);
+    if (latest.current === text) setResults(found); // ignore answers to an older query
+  }
+
+  const needle = query.trim().toLowerCase();
+  const visible = filter ? results.filter((r) => fieldOf(r, filter).toLowerCase().includes(needle)) : results;
+
+  return (
+    <div
+      className="relative w-full max-w-xl"
+      onFocus={() => setOpen(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+    >
+      <label className="flex items-center gap-3 rounded-full bg-surface px-5 py-3 shadow-sm">
+        <span aria-hidden className="text-muted">
+          ⌕
+        </span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => runSearch(e.target.value)}
+          placeholder="Search questions and insights across all workspaces"
+          aria-label="Search questions and insights across all workspaces"
+          className="w-full bg-transparent text-[15px] outline-none placeholder:text-muted"
+        />
+      </label>
+
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-20 mt-2 rounded-2xl bg-surface p-4 shadow-lg ring-1 ring-line/50">
+          <div role="group" aria-label="Search filters" className="flex flex-wrap gap-2">
+            {FILTERS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(filter === f ? null : f)}
+                className={`rounded-full border px-3 py-1 text-[13px] ${
+                  filter === f ? "border-transparent bg-brand text-white" : "border-brand/40"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          {needle === "" ? (
+            <p className="mt-3 text-[13px] text-muted">Type to search all your workspaces.</p>
+          ) : visible.length === 0 ? (
+            <p className="mt-3 text-[13px] text-muted">
+              No matches for “{query.trim()}”{filter ? ` in ${filter.toLowerCase()}` : ""}.
+            </p>
+          ) : (
+            <ul className="mt-3 max-h-80 space-y-1 overflow-y-auto">
+              {visible.map((r, i) => (
+                <li key={`${r.workspaceId}-${i}`}>
+                  <Link
+                    href={`/w/${r.workspaceId}`}
+                    onClick={() => setOpen(false)}
+                    className="block rounded-xl px-3 py-2 hover:bg-bg focus:bg-bg"
+                  >
+                    <span className="text-[15px]">{r.text}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                      <span className="rounded-full bg-bg px-2 py-0.5">
+                        {r.kind === "question" ? "Question" : "Insight"}
+                      </span>
+                      <span>{r.workspaceName}</span>
+                      {r.topic && <span>· {r.topic}</span>}
+                      {r.year && <span>· {r.year}</span>}
+                      {r.lecturer && <span>· {r.lecturer}</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
