@@ -26,7 +26,7 @@ export async function searchAcrossWorkspaces(query: string): Promise<SearchResul
 
     for (const file of ws.files) {
       for (const q of file.reviewQuestions ?? []) {
-        if (matches(q.text, q.tags.topic.value, ws.name)) {
+        if (matches(q.text, q.tags.topic.value, q.tags.lecturer.value, file.year, ws.name)) {
           results.push({
             ...base,
             kind: "question",
