@@ -2,7 +2,7 @@ name: Biesci CI Pipeline
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, 'feat/**', 'fix/**']
   pull_request:
     branches: [dev, main]
 
@@ -52,7 +52,7 @@ jobs:
       - name: Run TypeScript Typecheck
         if: steps.check_fe.outputs.exists == 'true'
         working-directory: ${{ steps.check_fe.outputs.workdir }}
-        run: npx tsc --noEmit
+        run: npx next typegen && npx tsc --noEmit
 
       - name: Build Next.js App
         if: steps.check_fe.outputs.exists == 'true'

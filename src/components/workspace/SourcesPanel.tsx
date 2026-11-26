@@ -1,0 +1,420 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { ExamContext, ExamFile, ExtractedQuestion, Workspace } from "@/lib/types";
+
+const statusStyle: Record<ExamFile["status"], string> = {
+  done: "bg-success-bg text-[#1f7a46]",
+  needs_review: "bg-warn-bg text-[#8a6d00]",
+  failed: "bg-danger-bg text-[#b3392f]",
+};
+const statusLabel: Record<ExamFile["status"], string> = {
+  done: "Done",
+  needs_review: "Needs review",
+  failed: "Failed",
+};
+
+const ACCEPTED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".heic"];
+const RECENT_YEARS = 3; // newer years are listed directly, older ones sit behind a toggle
+const EXAM_TYPES = ["Final", "Midterm", "Quiz"];
+
+function Pill({ className, children }: { className: string; children: React.ReactNode }) {
+  return <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] ${className}`}>{children}</span>;
+}
+
+function isAccepted(name: string) {
+  const lower = name.toLowerCase();
+  return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+// F4: the nested card that asks the user to confirm a low-confidence tag before it is saved.
+function TagReviewCard({
+  question,
+  onConfirm,
+  onEditTopic,
+}: {
+  question: ExtractedQuestion;
+  onConfirm: () => void;
+  onEditTopic: (value: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(question.tags.topic.value);
+  const rows = [
+    question.tags.course,
+    question.tags.topic,
+    question.tags.year,
+    question.tags.lecturer,
+    question.tags.type,
+  ];
+
+  function saveTopic() {
+    const value = draft.trim();
+    if (value) onEditTopic(value);
+    setEditing(false);
+  }
+
+  return (
+    <div className="mt-2 rounded-xl border border-warn-bg bg-bg p-3">
+      <div className="flex items-center justify-between text-[11px] text-muted">
+        <span>{question.numberLabel}</span>
+        {!editing && (
+          <button type="button" onClick={() => setEditing(true)} className="text-brand">
+            ✎ Edit
+          </button>
+        )}
+      </div>
+      <p className="mt-1 text-[13px]">{question.text}</p>
+
+      <dl className="mt-2 space-y-1.5">
+        {rows.map((tag) => (
+          <div key={tag.label} className="flex items-center gap-2 text-[13px]">
+            <dt className="w-16 text-muted">{tag.label}</dt>
+            <dd className="flex flex-1 items-center gap-2">
+              {tag.label === "Topic" && editing ? (
+                <input
+                  aria-label="Topic"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && saveTopic()}
+                  className="min-w-0 flex-1 rounded-lg border border-brand/40 bg-surface px-2 py-1"
+                  autoFocus
+                />
+              ) : (
+                <span>{tag.value}</span>
+              )}
+              <Pill className={tag.lowConfidence ? "bg-warn-bg text-[#8a6d00]" : "bg-success-bg text-[#1f7a46]"}>
+                {tag.confidence}%{tag.lowConfidence ? " Low" : ""}
+              </Pill>
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {question.tags.topic.lowConfidence && (
+        <p className="mt-2 text-[11px] text-[#8a6d00]">Low confidence tag. Confirm before saving.</p>
+      )}
+
+      <div className="mt-3 flex gap-2">
+        {editing ? (
+          <button type="button" onClick={saveTopic} className="rounded-full bg-brand px-4 py-1.5 text-[13px] text-white">
+            Save tag
+          </button>
+        ) : (
+          <>
+            <button type="button" onClick={onConfirm} className="rounded-full bg-brand px-4 py-1.5 text-[13px] text-white">
+              Confirm tags
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="rounded-full border border-brand/40 px-4 py-1.5 text-[13px]"
+            >
+              Edit tag
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FileRow({
+  file,
+  onConfirm,
+  onEditTopic,
+}: {
+  file: ExamFile;
+  onConfirm: (questionId: string) => void;
+  onEditTopic: (questionId: string, value: string) => void;
+}) {
+  const pending = file.status === "needs_review" ? (file.reviewQuestions ?? []).filter((q) => !q.confirmed) : [];
+  return (
+    <li className="rounded-xl bg-surface p-3 shadow-sm">
+      <div className="flex items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-bg text-brand">▤</span>
+        <span className="flex-1">
+          <span className="block text-[15px]">{file.name}</span>
+          <span className="block text-[11px] text-muted">{file.meta}</span>
+          {file.status === "failed" && (
+            <span className="block text-[11px] text-[#b3392f]">
+              {file.errorReason ?? "Could not read this file"}.{" "}
+              <button type="button" className="underline">
+                Retry
+              </button>
+            </span>
+          )}
+        </span>
+        <Pill className={statusStyle[file.status]}>{statusLabel[file.status]}</Pill>
+      </div>
+      {pending.map((q) => (
+        <TagReviewCard
+          key={q.id}
+          question={q}
+          onConfirm={() => onConfirm(q.id)}
+          onEditTopic={(value) => onEditTopic(q.id, value)}
+        />
+      ))}
+    </li>
+  );
+}
+
+export function SourcesPanel({ ws }: { ws: Workspace }) {
+  const [files, setFiles] = useState<ExamFile[]>(ws.files);
+  const [open, setOpen] = useState<number | null>(ws.years[ws.years.length - 1] ?? null);
+  const [showOlder, setShowOlder] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [context, setContext] = useState<ExamContext>(ws.context);
+  const [dirty, setDirty] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploadCount = useRef(0); // gives each uploaded file a unique id
+
+  const years = [...new Set([...ws.years, ...files.map((f) => f.year)])].sort((a, b) => b - a);
+  const recentYears = years.slice(0, RECENT_YEARS);
+  const olderYears = years.slice(RECENT_YEARS);
+  const olderFileCount = files.filter((f) => olderYears.includes(f.year)).length;
+
+  const ready = files.filter((f) => f.status === "done").length;
+  const needsReview = files.filter((f) => f.status === "needs_review").length;
+  const failed = files.filter((f) => f.status === "failed").length;
+
+  function addFiles(list: FileList | null) {
+    const accepted = Array.from(list ?? []).filter((f) => isAccepted(f.name));
+    if (accepted.length === 0) return;
+    const year = open ?? years[0] ?? new Date().getFullYear();
+    setFiles((current) => [
+      ...current,
+      ...accepted.map((f) => ({
+        id: `upload-${(uploadCount.current += 1)}`,
+        name: f.name,
+        year,
+        meta: `${context.examType} · Uploaded just now`,
+        status: "done" as const,
+      })),
+    ]);
+    setOpen(year);
+  }
+
+  // Updates one extracted question; the file turns "done" once no question still needs review.
+  function updateQuestion(fileId: string, questionId: string, change: (q: ExtractedQuestion) => ExtractedQuestion) {
+    setFiles((current) =>
+      current.map((file) => {
+        if (file.id !== fileId) return file;
+        const reviewQuestions = (file.reviewQuestions ?? []).map((q) => (q.id === questionId ? change(q) : q));
+        const stillPending = reviewQuestions.some((q) => !q.confirmed);
+        return { ...file, reviewQuestions, status: stillPending ? file.status : "done" };
+      }),
+    );
+  }
+
+  const confirmQuestion = (fileId: string, questionId: string) =>
+    updateQuestion(fileId, questionId, (q) => ({
+      ...q,
+      confirmed: true,
+      tags: { ...q.tags, topic: { ...q.tags.topic, lowConfidence: false } },
+    }));
+
+  const editTopic = (fileId: string, questionId: string, value: string) =>
+    updateQuestion(fileId, questionId, (q) => ({
+      ...q,
+      tags: { ...q.tags, topic: { ...q.tags.topic, value, confidence: 100, lowConfidence: false } },
+    }));
+
+  function changeContext<K extends keyof ExamContext>(key: K, value: ExamContext[K]) {
+    setContext((current) => ({ ...current, [key]: value }));
+    setDirty(true);
+  }
+
+  function renderYear(y: number) {
+    const yearFiles = files.filter((f) => f.year === y);
+    const isOpen = open === y;
+    return (
+      <div key={y}>
+        <button
+          type="button"
+          onClick={() => setOpen(isOpen ? null : y)}
+          className={`flex w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left ${
+            isOpen ? "border-transparent bg-bg" : "border-brand/40 bg-surface"
+          }`}
+        >
+          <span className="text-xs">{isOpen ? "⌄" : "›"}</span>
+          <span className="flex-1">{y}</span>
+          <span className="text-[11px] text-muted">{yearFiles.length} files</span>
+        </button>
+        {isOpen && (
+          <ul className="mt-2 space-y-2">
+            {yearFiles.map((f) => (
+              <FileRow
+                key={f.id}
+                file={f}
+                onConfirm={(questionId) => confirmQuestion(f.id, questionId)}
+                onEditTopic={(questionId, value) => editTopic(f.id, questionId, value)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <aside id="sources-panel" className="rounded-[28px] bg-surface p-6 shadow-sm">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[22px]">Sources</h2>
+        <Pill className="bg-bg text-muted">{files.length} files</Pill>
+      </div>
+
+      {/* F2: dropzone with a hidden file input behind the Browse button */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          addFiles(e.dataTransfer.files);
+        }}
+        className={`mt-4 flex w-full flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed border-brand p-4 ${
+          dragging ? "bg-accent/30" : "bg-bg"
+        }`}
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl">+</span>
+        <span className="min-w-[10rem] flex-1">
+          <span className="block text-[15px]">Drag and drop exam papers</span>
+          <span className="block text-[11px] text-muted">PDF, JPG, PNG or HEIC</span>
+        </span>
+        <button
+          type="button"
+          data-browse-files
+          onClick={() => fileInput.current?.click()}
+          className="rounded-full border border-brand/40 bg-surface px-3 py-1.5 text-[13px]"
+        >
+          Browse files
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          accept=".pdf,.jpg,.jpeg,.png,.heic"
+          className="hidden"
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {files.length > 0 && (
+        <>
+          <div className="mt-3 flex items-center justify-between text-[13px]">
+            <span>
+              {ready} succeeded, {failed} failed
+            </span>
+            <button type="button" onClick={() => setShowDetails((v) => !v)} className="text-brand">
+              Details {showDetails ? "⌃" : "⌄"}
+            </button>
+          </div>
+          {showDetails && (
+            <ul className="mt-2 space-y-1 text-[11px] text-muted">
+              {files
+                .filter((f) => f.status !== "done")
+                .map((f) => (
+                  <li key={f.id}>
+                    {f.name}: {f.status === "failed" ? (f.errorReason ?? "Failed") : "Waiting for tag review"}
+                  </li>
+                ))}
+              {failed + needsReview === 0 && <li>All files were read successfully.</li>}
+            </ul>
+          )}
+          <div className="mt-3 flex gap-2">
+            <Pill className="bg-success-bg text-[#1f7a46]">{ready} ready</Pill>
+            <Pill className="bg-warn-bg text-[#8a6d00]">{needsReview} needs review</Pill>
+            <Pill className="bg-danger-bg text-[#b3392f]">{failed} failed</Pill>
+          </div>
+        </>
+      )}
+
+      <div className="mt-4 space-y-2">
+        {files.length === 0 && <p className="text-[13px] text-muted">No papers yet. Add some to get started.</p>}
+        {recentYears.map(renderYear)}
+        {olderYears.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowOlder((v) => !v)}
+              className="w-full rounded-xl px-4 py-2 text-left text-[13px] text-brand"
+            >
+              {showOlder ? "Hide" : "Show"} {[...olderYears].reverse().join(" and ")} ({olderFileCount} files)
+            </button>
+            {showOlder && olderYears.map(renderYear)}
+          </>
+        )}
+      </div>
+
+      {/* F5: editable exam context */}
+      <form
+        data-exam-context
+        className="mt-6 rounded-2xl bg-bg p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setDirty(false);
+        }}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="text-[15px]">Exam context</h3>
+          <Pill className={dirty ? "bg-warn-bg text-[#8a6d00]" : "bg-success-bg text-[#1f7a46]"}>
+            {dirty ? "Unsaved" : "Saved"}
+          </Pill>
+        </div>
+
+        <label className="mt-3 block text-[11px] text-muted">
+          Exam type
+          <select
+            value={context.examType}
+            onChange={(e) => changeContext("examType", e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-brand/40 bg-surface px-3 py-2 text-[15px] text-ink"
+          >
+            {EXAM_TYPES.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="mt-3 block text-[11px] text-muted">
+          Lecturer
+          <input
+            value={context.lecturer}
+            onChange={(e) => changeContext("lecturer", e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-brand/40 bg-surface px-3 py-2 text-[15px] text-ink"
+          />
+        </label>
+
+        <label className="mt-3 block text-[11px] text-muted">
+          Exam date
+          <input
+            type="date"
+            value={context.date}
+            onChange={(e) => changeContext("date", e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-brand/40 bg-surface px-3 py-2 text-[15px] text-ink"
+          />
+        </label>
+
+        <label className="mt-3 block text-[11px] text-muted">
+          Syllabus
+          <textarea
+            rows={3}
+            value={context.syllabus ?? ""}
+            onChange={(e) => changeContext("syllabus", e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-brand/40 bg-surface px-3 py-2 text-[15px] text-ink"
+          />
+        </label>
+
+        <button type="submit" className="mt-4 w-full rounded-full bg-brand px-4 py-2.5 text-[15px] text-white">
+          Save context
+        </button>
+      </form>
+    </aside>
+  );
+}
