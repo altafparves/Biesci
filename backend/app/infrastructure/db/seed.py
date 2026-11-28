@@ -531,3 +531,4 @@ def seed_initial_data(session: Session) -> None:
     )
 
     session.commit()
+

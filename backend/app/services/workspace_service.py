@@ -385,3 +385,4 @@ def delete_workspace_service(session: Session, workspace_id: str) -> bool:
     session.delete(ws_model)
     session.commit()
     return True
+

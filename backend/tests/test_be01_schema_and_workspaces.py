@@ -116,3 +116,4 @@ def test_create_workspace_auto_infers_course_name_from_filename(client):
     assert del_res.status_code == 204
     get_res = client.get(f"/api/v1/workspaces/{wid}")
     assert get_res.status_code == 404
+
