@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
+from app.api.v1.auth import router as auth_router
+from app.api.v1.users import router as users_router
 from app.api.v1.workspaces import router as workspaces_router
 from app.config import get_settings
 from app.infrastructure.db.seed import seed_initial_data
@@ -43,8 +45,11 @@ def create_app() -> FastAPI:
             "openrouterEmbeddingModel": s.openrouter_embedding_model,
         }
 
+    application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(users_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     return application
 
 
 app = create_app()
+

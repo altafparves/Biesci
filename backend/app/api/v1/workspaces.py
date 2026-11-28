@@ -70,3 +70,4 @@ def delete_workspace(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Workspace '{workspace_id}' not found",
         )
+

@@ -149,3 +149,4 @@ class CreateWorkspaceRequest(CamelModel):
 class UpdateWorkspaceRequest(CamelModel):
     name: Optional[str] = None
     context: Optional[ExamContext] = None
+
