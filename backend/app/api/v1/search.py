@@ -33,3 +33,4 @@ async def global_search(
         lecturer=lecturer,
         limit=limit,
     )
+

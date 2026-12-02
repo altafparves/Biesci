@@ -272,3 +272,4 @@ async def search_across_workspaces_service(
         if len(results) >= limit:
             break
     return results
+
