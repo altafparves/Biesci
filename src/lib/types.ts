@@ -116,3 +116,9 @@ export interface SearchResult {
   year?: number;
   lecturer?: string;
 }
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  program: string;
+}

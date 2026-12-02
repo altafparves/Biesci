@@ -1,10 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { exportWorkspaceZip, updateUserProfile } from "@/lib/api";
-import type { Workspace } from "@/lib/types";
-import { resetWorkspaces, useWorkspaces } from "@/lib/workspaceStore";
+import {
+  deleteCurrentUser,
+  errorMessage,
+  exportWorkspaceZip,
+  getCurrentUser,
+  isOffline,
+  updateUserProfile,
+} from "@/lib/api";
+import { GUEST, useSessionKey } from "@/lib/session";
+import type { UserProfile } from "@/lib/types";
+import { useWorkspaceList } from "@/lib/useWorkspaceList";
+import { resetWorkspaces } from "@/lib/workspaceStore";
 import { createZip } from "@/lib/zip";
 
 const ALL = "all";
@@ -34,15 +44,45 @@ function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workspace";
 }
 
-export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspace[] }) {
-  const router = useRouter();
-  const { workspaces } = useWorkspaces(initialWorkspaces);
+const EMPTY_PROFILE: UserProfile = { name: "", email: "", program: "" };
 
-  const [profile, setProfile] = useState({ name: "Deva Zukananda", email: "deva@example.com", program: "DTETI UGM" });
+export function SettingsView() {
+  const router = useRouter();
+  const session = useSessionKey();
+  const signedIn = session !== null && session !== GUEST;
+  const { workspaces } = useWorkspaceList();
+
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [exportTarget, setExportTarget] = useState(ALL);
   const [exported, setExported] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const profileReady = signedIn && loadedFor === session;
+
+  useEffect(() => {
+    if (session === null || session === GUEST) return;
+    let cancelled = false;
+    getCurrentUser().then(
+      (user) => {
+        if (cancelled) return;
+        setProfile(user);
+        setLoadedFor(session);
+        setProfileSaved(true);
+        setProfileError(null);
+      },
+      (cause) => {
+        if (!cancelled) setProfileError(errorMessage(cause));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   // Escape closes the delete confirmation.
   useEffect(() => {
@@ -52,26 +92,37 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
     return () => window.removeEventListener("keydown", onKey);
   }, [confirmingDelete]);
 
-  function changeProfile(key: keyof typeof profile, value: string) {
+  function changeProfile(key: keyof UserProfile, value: string) {
     setProfile((current) => ({ ...current, [key]: value }));
     setProfileSaved(false);
   }
 
-  // F12: requests portable ZIP from FastAPI and falls back to client-side ZIP when offline.
+  async function saveProfile() {
+    setProfileError(null);
+    try {
+      setProfile(await updateUserProfile(profile));
+      setProfileSaved(true);
+    } catch (cause) {
+      setProfileError(errorMessage(cause));
+    }
+  }
+
+  // F12: requests the portable ZIP from FastAPI and builds it in the browser only when offline.
   async function exportWorkspaces() {
     const selected = exportTarget === ALL ? workspaces : workspaces.filter((w) => w.id === exportTarget);
-    const remoteBlob = await exportWorkspaceZip(exportTarget);
-    const blob =
-      remoteBlob ??
-      new Blob(
-        [
-          createZip([
-            { name: "README.md", content: README },
-            ...selected.map((w) => ({ name: `workspaces/${slug(w.name)}.json`, content: JSON.stringify(w, null, 2) })),
-          ]),
-        ],
-        { type: "application/zip" },
-      );
+    setExported(null);
+    setExportError(null);
+    let blob: Blob;
+    try {
+      blob = await exportWorkspaceZip(exportTarget);
+    } catch (cause) {
+      if (!isOffline(cause)) {
+        setExportError(errorMessage(cause));
+        return;
+      }
+      const entries = selected.map((w) => ({ name: `workspaces/${slug(w.name)}.json`, content: JSON.stringify(w, null, 2) }));
+      blob = new Blob([createZip([{ name: "README.md", content: README }, ...entries])], { type: "application/zip" });
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -81,9 +132,19 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
     setExported(`Exported ${selected.length} ${selected.length === 1 ? "workspace" : "workspaces"}.`);
   }
 
-  function deleteAccount() {
-    resetWorkspaces(); // the prototype has no server, so deleting the account clears what this browser stored
-    router.push("/login");
+  async function deleteAccount() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteCurrentUser();
+      resetWorkspaces();
+      router.push("/login");
+    } catch (cause) {
+      setDeleteError(`Your account was not deleted. ${errorMessage(cause)}`);
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
   }
 
   return (
@@ -92,45 +153,62 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
 
       <section className="mt-6 rounded-[28px] bg-surface p-6 shadow-sm">
         <h2 className="text-[22px]">Profile</h2>
-        <form
-          className="mt-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            await updateUserProfile(profile);
-            setProfileSaved(true);
-          }}
-        >
-          <label className="block text-[13px] text-muted">
-            Full Name
-            <input value={profile.name} onChange={(e) => changeProfile("name", e.target.value)} required className={fieldClass} />
-          </label>
-          <label className="mt-4 block text-[13px] text-muted">
-            Email
-            <input
-              type="email"
-              value={profile.email}
-              onChange={(e) => changeProfile("email", e.target.value)}
-              required
-              className={fieldClass}
-            />
-          </label>
-          <label className="mt-4 block text-[13px] text-muted">
-            Institution / Program
-            <input value={profile.program} onChange={(e) => changeProfile("program", e.target.value)} className={fieldClass} />
-          </label>
-          <div className="mt-5 flex items-center gap-3">
-            <button type="submit" className="rounded-full bg-brand px-6 py-2.5 text-[15px] text-white">
-              Save profile
-            </button>
-            <span
-              className={`rounded-full px-3 py-1 text-[11px] ${
-                profileSaved ? "bg-success-bg text-[#1f7a46]" : "bg-warn-bg text-[#8a6d00]"
-              }`}
-            >
-              {profileSaved ? "Saved" : "Unsaved"}
-            </span>
-          </div>
-        </form>
+        {session === GUEST ? (
+          <p className="mt-3 text-[15px] text-muted">
+            <Link href="/login" className="text-brand underline">
+              Log in
+            </Link>{" "}
+            to manage your profile.
+          </p>
+        ) : (
+          <form
+            className="mt-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveProfile();
+            }}
+          >
+            <fieldset disabled={!profileReady} className="disabled:opacity-60">
+              <label className="block text-[13px] text-muted">
+                Full Name
+                <input value={profile.name} onChange={(e) => changeProfile("name", e.target.value)} required className={fieldClass} />
+              </label>
+              <label className="mt-4 block text-[13px] text-muted">
+                Email
+                <input
+                  type="email"
+                  value={profile.email}
+                  onChange={(e) => changeProfile("email", e.target.value)}
+                  required
+                  className={fieldClass}
+                />
+              </label>
+              <label className="mt-4 block text-[13px] text-muted">
+                Institution / Program
+                <input value={profile.program} onChange={(e) => changeProfile("program", e.target.value)} className={fieldClass} />
+              </label>
+              <div className="mt-5 flex items-center gap-3">
+                <button type="submit" className="rounded-full bg-brand px-6 py-2.5 text-[15px] text-white">
+                  Save profile
+                </button>
+                {profileReady && (
+                  <span
+                    className={`rounded-full px-3 py-1 text-[11px] ${
+                      profileSaved ? "bg-success-bg text-[#1f7a46]" : "bg-warn-bg text-[#8a6d00]"
+                    }`}
+                  >
+                    {profileSaved ? "Saved" : "Unsaved"}
+                  </span>
+                )}
+              </div>
+            </fieldset>
+            {profileError && (
+              <p role="alert" className="mt-3 text-[13px] text-[#b3392f]">
+                {profileError}
+              </p>
+            )}
+          </form>
+        )}
       </section>
 
       <section className="mt-6 rounded-[28px] bg-surface p-6 shadow-sm">
@@ -166,6 +244,11 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
             >
               Download ZIP
             </button>
+            {exportError && (
+              <span role="alert" className="text-[13px] text-[#b3392f]">
+                {exportError}
+              </span>
+            )}
             {exported && (
               <span role="status" className="text-[13px] text-[#1f7a46]">
                 {exported}
@@ -180,10 +263,16 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
-            className="mt-3 rounded-full bg-[#b3392f] px-6 py-2.5 text-[15px] text-white"
+            disabled={!signedIn}
+            className="mt-3 rounded-full bg-[#b3392f] px-6 py-2.5 text-[15px] text-white disabled:opacity-50"
           >
             Delete account
           </button>
+          {deleteError && (
+            <p role="alert" className="mt-3 text-[13px] text-[#b3392f]">
+              {deleteError}
+            </p>
+          )}
         </div>
       </section>
 
@@ -213,7 +302,12 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
               >
                 Cancel
               </button>
-              <button type="button" onClick={deleteAccount} className="rounded-full bg-[#b3392f] px-5 py-2.5 text-[15px] text-white">
+              <button
+                type="button"
+                onClick={() => void deleteAccount()}
+                disabled={deleting}
+                className="rounded-full bg-[#b3392f] px-5 py-2.5 text-[15px] text-white disabled:opacity-60"
+              >
                 Delete account
               </button>
             </div>

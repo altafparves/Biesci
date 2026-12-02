@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { generatePracticeSet, regenerateInsight } from "@/lib/api";
+import { useState } from "react";
+import { errorMessage, generatePracticeSet, regenerateInsight } from "@/lib/api";
 import type { Workspace } from "@/lib/types";
 
-const GENERATE_DURATION_MS = 2000; // the prototype only simulates generation
 const MIN_QUESTIONS = 1;
 const MAX_QUESTIONS = 20;
 const DEFAULT_QUESTIONS = 10;
@@ -22,39 +21,34 @@ export function StudioPanel({
   onRefresh,
 }: {
   ws: Workspace;
-  onRefresh?: () => Promise<void> | void;
+  onRefresh: () => Promise<void>;
 }) {
   const hasFiles = ws.files.length > 0;
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [generating, setGenerating] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(DEFAULT_QUESTIONS);
-  const [suggested, setSuggested] = useState(() => ws.topicMap.slice(0, MAX_SUGGESTED_TOPICS).map((row) => row.topic));
+  const [added, setAdded] = useState<string[]>([]); // topics the user typed in
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [addingTopic, setAddingTopic] = useState(false);
   const [newTopic, setNewTopic] = useState("");
-  const timers = useRef<number[]>([]);
+  // Derived on every render, so it follows the topic map after a refresh.
+  const suggested = [...new Set([...ws.topicMap.slice(0, MAX_SUGGESTED_TOPICS).map((row) => row.topic), ...added])];
 
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach((id) => window.clearTimeout(id));
-  }, []);
-
-  // Calls FastAPI generator/regeneration endpoints and falls back to timed UI simulation when offline.
   async function generate(key: string) {
     if (!hasFiles || generating[key]) return;
     setGenerating((current) => ({ ...current, [key]: true }));
-    const remoteResult =
-      key === "practice-set"
-        ? await generatePracticeSet(ws.id, count, Array.from(selected))
-        : await regenerateInsight(ws.id, key);
-    if (remoteResult) {
-      await onRefresh?.();
+    setError(null);
+    try {
+      if (key === "practice-set") await generatePracticeSet(ws.id, count, Array.from(selected));
+      else await regenerateInsight(ws.id, key);
+      await onRefresh();
+    } catch (cause) {
+      const title = tools.find((t) => t.key === key)?.title ?? "Generation";
+      setError(`${title} failed. ${errorMessage(cause)}`);
+    } finally {
       setGenerating((current) => ({ ...current, [key]: false }));
-      return;
     }
-    timers.current.push(
-      window.setTimeout(() => setGenerating((current) => ({ ...current, [key]: false })), GENERATE_DURATION_MS),
-    );
   }
 
   // Takes the user to the Exam context form in the Sources panel.
@@ -76,7 +70,7 @@ export function StudioPanel({
   function addTopic() {
     const topic = newTopic.trim();
     if (topic) {
-      setSuggested((current) => (current.includes(topic) ? current : [...current, topic]));
+      setAdded((current) => [...current, topic]);
       setSelected((current) => new Set(current).add(topic));
     }
     setNewTopic("");
@@ -111,6 +105,12 @@ export function StudioPanel({
             </button>
           </div>
         </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl bg-danger-bg px-3 py-2 text-[13px] text-[#b3392f]">
+          {error}
+        </p>
       )}
 
       <ul className="mt-4 space-y-3">
