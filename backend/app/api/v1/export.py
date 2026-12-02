@@ -1,14 +1,21 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlmodel import Session
+from app.api.deps import require_export_access
+from app.infrastructure.db.models import UserModel
 from app.infrastructure.db.session import get_session
 from app.schemas.export import ExportJobResponse
+from app.services.auth_service import get_optional_user
 from app.services.export_service import (
     build_workspace_export_zip,
     create_export_job_service,
     get_export_zip_for_job,
 )
 
-router = APIRouter(prefix="/workspaces/{workspace_id}/export", tags=["export"])
+router = APIRouter(
+    prefix="/workspaces/{workspace_id}/export",
+    tags=["export"],
+    dependencies=[Depends(require_export_access)],
+)
 
 
 def _zip_response(data: bytes, filename: str) -> Response:
@@ -22,9 +29,10 @@ def _zip_response(data: bytes, filename: str) -> Response:
 @router.post("", response_model=ExportJobResponse, status_code=status.HTTP_202_ACCEPTED)
 async def create_export_job(
     workspace_id: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> ExportJobResponse:
-    job = await create_export_job_service(session, workspace_id)
+    job = await create_export_job_service(session, workspace_id, user.id)
     if job is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -36,9 +44,10 @@ async def create_export_job(
 @router.get("/download")
 async def download_workspace_export(
     workspace_id: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> Response:
-    data = await build_workspace_export_zip(session, workspace_id)
+    data = await build_workspace_export_zip(session, workspace_id, user.id)
     if data is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -51,9 +60,10 @@ async def download_workspace_export(
 def download_export_job(
     workspace_id: str,
     job_id: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> Response:
-    data = get_export_zip_for_job(session, workspace_id, job_id)
+    data = get_export_zip_for_job(session, workspace_id, job_id, user.id)
     if data is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

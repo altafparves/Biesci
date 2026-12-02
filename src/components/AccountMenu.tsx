@@ -1,11 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { logoutUser } from "@/lib/api";
+import { GUEST, useSessionKey } from "@/lib/session";
+import { resetWorkspaces } from "@/lib/workspaceStore";
 
 // The user avatar with its dropdown (Settings, Log out); used on Home, Workspace and Settings.
 export function AccountMenu() {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const session = useSessionKey();
+  const signedIn = session !== null && session !== GUEST;
+
+  function logOut() {
+    setOpen(false);
+    logoutUser();
+    resetWorkspaces();
+    router.push("/login");
+  }
 
   return (
     <div
@@ -32,9 +46,15 @@ export function AccountMenu() {
             </Link>
           </li>
           <li>
-            <Link href="/login" className="block rounded-xl px-3 py-2 hover:bg-bg">
-              Log out
-            </Link>
+            {signedIn ? (
+              <button type="button" onClick={logOut} className="block w-full rounded-xl px-3 py-2 text-left hover:bg-bg">
+                Log out
+              </button>
+            ) : (
+              <Link href="/login" className="block rounded-xl px-3 py-2 hover:bg-bg">
+                Log in
+              </Link>
+            )}
           </li>
         </ul>
       )}

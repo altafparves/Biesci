@@ -12,6 +12,23 @@
   --danger-bg: #fde3e1;
   --success-bg: #d9f2e3;
   --warn-bg: #fff1b8;
+
+  /* Landing page (Figma Design System Library) */
+  --page: #ffffff;
+  --subtle: #e8f6fb;
+  --night: #082634;
+  --brand-deep: #0a6f94;
+  --skeleton: #e6ecf2;
+  --disabled: #829ab1;
+  --tint-100: #d0eef8;
+  --tint-200: #a0ddf0;
+  --tint-300: #6fcbe8;
+  --rate-good: #d9f2e3;
+  --rate-good-ink: #137a44;
+  --rate-mid: #fff0b3;
+  --rate-mid-ink: #7a5f00;
+  --rate-bad: #fde3e1;
+  --rate-bad-ink: #a8232b;
 }
 
 @theme inline {
@@ -25,6 +42,22 @@
   --color-danger-bg: var(--danger-bg);
   --color-success-bg: var(--success-bg);
   --color-warn-bg: var(--warn-bg);
+  --color-page: var(--page);
+  --color-subtle: var(--subtle);
+  --color-night: var(--night);
+  --color-brand-deep: var(--brand-deep);
+  --color-skeleton: var(--skeleton);
+  --color-disabled: var(--disabled);
+  --color-tint-100: var(--tint-100);
+  --color-tint-200: var(--tint-200);
+  --color-tint-300: var(--tint-300);
+  --color-rate-good: var(--rate-good);
+  --color-rate-good-ink: var(--rate-good-ink);
+  --color-rate-mid: var(--rate-mid);
+  --color-rate-mid-ink: var(--rate-mid-ink);
+  --color-rate-bad: var(--rate-bad);
+  --color-rate-bad-ink: var(--rate-bad-ink);
+  --font-dm: var(--font-dm-mono), ui-monospace, monospace;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
   --font-serif: var(--font-instrument-serif), Georgia, serif;
 }
@@ -33,4 +66,39 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 2px;
+}
+
+/* The dark landing section needs a light focus ring. */
+.bg-night :focus-visible {
+  outline-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-landing]) {
+    scroll-behavior: smooth;
+  }
+
+  .landing-float {
+    animation: landing-float 6s ease-in-out infinite;
+  }
+}
+
+@keyframes landing-float {
+  0%,
+  100% {
+    translate: 0 -6px;
+  }
+  50% {
+    translate: 0 6px;
+  }
+}
+
+/* A signed-in visitor must not see the landing page flash before React takes over. */
+html[data-authed] [data-landing] {
+  display: none;
 }

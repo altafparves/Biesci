@@ -6,14 +6,18 @@ import { courseNameFromFile, isAcceptedFile } from "@/lib/workspaceStore";
 const DEFAULT_NAME = "Untitled";
 
 export function NewWorkspaceDialog({
+  busy,
+  error,
   onClose,
   onCreate,
 }: {
+  busy: boolean;
+  error: string | null;
   onClose: () => void;
-  onCreate: (name: string, fileNames: string[]) => void;
+  onCreate: (name: string, files: File[]) => void;
 }) {
   const [name, setName] = useState(DEFAULT_NAME);
-  const [fileNames, setFileNames] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -28,7 +32,7 @@ export function NewWorkspaceDialog({
   function addFiles(list: FileList | null) {
     const accepted = Array.from(list ?? []).filter((f) => isAcceptedFile(f.name));
     if (accepted.length === 0) return;
-    setFileNames((current) => [...current, ...accepted.map((f) => f.name)]);
+    setFiles((current) => [...current, ...accepted]);
     if (name.trim() === "" || name.trim() === DEFAULT_NAME) setName(courseNameFromFile(accepted[0].name));
   }
 
@@ -43,7 +47,7 @@ export function NewWorkspaceDialog({
         aria-labelledby="new-workspace-title"
         onSubmit={(e) => {
           e.preventDefault();
-          onCreate(name.trim() || DEFAULT_NAME, fileNames);
+          if (!busy) onCreate(name.trim() || DEFAULT_NAME, files);
         }}
         className="w-full max-w-lg rounded-[28px] bg-surface p-7 shadow-xl"
       >
@@ -109,22 +113,32 @@ export function NewWorkspaceDialog({
             }}
           />
         </div>
-        {fileNames.length > 0 && (
+        {files.length > 0 && (
           <ul className="mt-3 space-y-1 text-[13px]">
-            {fileNames.map((file, i) => (
-              <li key={`${file}-${i}`} className="flex items-center gap-2">
-                <span className="text-brand">▤</span> {file}
+            {files.map((file, i) => (
+              <li key={`${file.name}-${i}`} className="flex items-center gap-2">
+                <span className="text-brand">▤</span> {file.name}
               </li>
             ))}
           </ul>
+        )}
+
+        {error && (
+          <p role="alert" className="mt-4 rounded-xl bg-danger-bg px-3 py-2 text-[13px] text-[#b3392f]">
+            {error}
+          </p>
         )}
 
         <div className="mt-7 flex justify-end gap-3">
           <button type="button" onClick={onClose} className="rounded-full border border-brand/40 px-5 py-2.5 text-[15px]">
             Cancel
           </button>
-          <button type="submit" className="rounded-full bg-brand px-5 py-2.5 text-[15px] text-white">
-            Create workspace
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded-full bg-brand px-5 py-2.5 text-[15px] text-white disabled:opacity-60"
+          >
+            {busy ? (files.length > 0 ? "Creating and uploading…" : "Creating…") : "Create workspace"}
           </button>
         </div>
       </form>

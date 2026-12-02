@@ -1,6 +1,6 @@
 // Service layer: the UI only talks to this file. Calls FastAPI at NEXT_PUBLIC_API_URL
-// (default http://localhost:8000/api/v1) and falls back cleanly to mockWorkspaces
-// when the backend is unreachable (including during Next.js static prerendering).
+// (default http://localhost:8000/api/v1). Failed requests throw; callers decide whether an
+// unreachable backend may fall back to the data saved in the browser.
 import type {
   ExamContext,
   ExamFile,
@@ -8,254 +8,227 @@ import type {
   PracticeQuestion,
   SearchResult,
   SelfReportRating,
+  UserProfile,
   Workspace,
 } from "./types";
 import { mockWorkspaces } from "./mock";
+import { clearSession, getAuthToken, getRefreshToken, setSession } from "./session";
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
 ).replace(/\/+$/, "");
 
-const TOKEN_KEY = "biesci.authToken";
+const DEFAULT_TIMEOUT_MS = 15_000;
+// OCR, classification and generation call language models, with up to 35s per call plus failover.
+const AI_TIMEOUT_MS = 120_000;
+const UPLOAD_TIMEOUT_MS = 300_000;
 
-export function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setAuthToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-async function apiFetch<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const headers = new Headers(options.headers);
-  const token = getAuthToken();
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  if (
-    options.body &&
-    !(options.body instanceof FormData) &&
-    !headers.has("Content-Type")
+// The server answered with an error status.
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
   ) {
-    headers.set("Content-Type", "application/json");
+    super(message);
+    this.name = "ApiError";
   }
+}
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    signal: options.signal ?? AbortSignal.timeout(4000),
-    cache: "no-store",
+function isTimeout(error: unknown) {
+  return error instanceof Error && error.name === "TimeoutError";
+}
+
+// True when no answer arrived at all.
+export function isOffline(error: unknown) {
+  return !(error instanceof ApiError);
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (isTimeout(error)) return "The server took too long to answer. It may still be working, so reload in a minute.";
+  return "Cannot reach the server. Check your connection and try again.";
+}
+
+async function readError(res: Response): Promise<ApiError> {
+  let message = `Request failed (${res.status}).`;
+  try {
+    const body: { detail?: unknown } = await res.json();
+    if (typeof body.detail === "string") message = body.detail;
+    else if (res.status === 422) message = "Please check the values you entered.";
+  } catch {
+    // The body was not JSON; keep the generic message.
+  }
+  return new ApiError(res.status, message);
+}
+
+interface AuthTokens {
+  accessToken: string;
+  refreshToken?: string;
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+// Access tokens last an hour. Concurrent requests share one renewal.
+function renewSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    const refreshToken = getRefreshToken();
+    if (refreshToken) {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      });
+      if (res.ok) {
+        const tokens: AuthTokens = await res.json();
+        setSession(tokens.accessToken, tokens.refreshToken ?? refreshToken);
+        return true;
+      }
+      if (res.status !== 401) throw await readError(res);
+    }
+    clearSession();
+    return false;
+  })().finally(() => {
+    refreshing = null;
   });
+  return refreshing;
+}
 
-  if (!res.ok) {
-    throw new Error(`API ${res.status}: ${res.statusText}`);
+async function apiRequest(path: string, options: RequestInit = {}, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+  const send = () => {
+    const headers = new Headers(options.headers);
+    const token = getAuthToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    return fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+  };
+
+  let res = await send();
+  if (res.status === 401 && getAuthToken() && !path.startsWith("/auth/")) {
+    if (!(await renewSession())) throw new ApiError(401, "Your session has expired. Please log in again.");
+    res = await send();
   }
-  if (res.status === 204) {
-    return undefined as T;
-  }
+  if (!res.ok) throw await readError(res);
+  return res;
+}
+
+async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs?: number): Promise<T> {
+  const res = await apiRequest(path, options, timeoutMs);
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
-export async function listWorkspaces(): Promise<Workspace[]> {
-  if (typeof window === "undefined") {
-    return mockWorkspaces;
-  }
-  try {
-    return await apiFetch<Workspace[]>("/workspaces");
-  } catch {
-    return mockWorkspaces;
-  }
+const workspacePath = (id: string) => `/workspaces/${encodeURIComponent(id)}`;
+
+export function listWorkspaces(): Promise<Workspace[]> {
+  return apiFetch("/workspaces");
 }
 
-export async function getWorkspace(id: string): Promise<Workspace | null> {
-  if (typeof window === "undefined") {
-    return mockWorkspaces.find((w) => w.id === id) ?? null;
-  }
-  try {
-    return await apiFetch<Workspace>(`/workspaces/${encodeURIComponent(id)}`);
-  } catch {
-    return mockWorkspaces.find((w) => w.id === id) ?? null;
-  }
+export function getWorkspace(id: string): Promise<Workspace> {
+  return apiFetch(workspacePath(id));
 }
 
-export async function createWorkspaceRemote(
-  name: string,
-  fileNames: string[] = [],
-): Promise<Workspace | null> {
-  try {
-    return await apiFetch<Workspace>("/workspaces", {
-      method: "POST",
-      body: JSON.stringify({ name, fileNames }),
-    });
-  } catch {
-    return null;
-  }
+export function createWorkspaceRemote(name: string): Promise<Workspace> {
+  return apiFetch("/workspaces", { method: "POST", body: JSON.stringify({ name, fileNames: [] }) });
 }
 
-export async function renameWorkspaceRemote(
-  id: string,
-  name: string,
-): Promise<Workspace | null> {
-  try {
-    return await apiFetch<Workspace>(`/workspaces/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ name }),
-    });
-  } catch {
-    return null;
-  }
+export function renameWorkspaceRemote(id: string, name: string): Promise<Workspace> {
+  return apiFetch(workspacePath(id), { method: "PATCH", body: JSON.stringify({ name }) });
 }
 
-export async function deleteWorkspaceRemote(id: string): Promise<boolean> {
-  try {
-    await apiFetch<void>(`/workspaces/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    return true;
-  } catch {
-    return false;
-  }
+export function deleteWorkspaceRemote(id: string): Promise<void> {
+  return apiFetch(workspacePath(id), { method: "DELETE" });
 }
 
-export async function uploadSourceFiles(
-  workspaceId: string,
-  files: File[],
-): Promise<ExamFile[] | null> {
-  try {
-    const form = new FormData();
-    for (const file of files) {
-      form.append("files", file);
-    }
-    return await apiFetch<ExamFile[]>(
-      `/workspaces/${encodeURIComponent(workspaceId)}/sources`,
-      {
-        method: "POST",
-        body: form,
-        signal: AbortSignal.timeout(15000),
-      },
-    );
-  } catch {
-    return null;
-  }
+export interface UploadResult {
+  jobId: string;
+  uploadedCount: number;
+  succeededCount: number;
+  failedCount: number;
+  files: ExamFile[];
 }
 
-export async function updateQuestionTags(
+export function uploadSourceFiles(workspaceId: string, files: File[]): Promise<UploadResult> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+  return apiFetch(`${workspacePath(workspaceId)}/sources`, { method: "POST", body: form }, UPLOAD_TIMEOUT_MS);
+}
+
+export function updateQuestionTags(
   workspaceId: string,
   questionId: string,
   tags: Record<string, string>,
-): Promise<ExtractedQuestion | null> {
-  try {
-    return await apiFetch<ExtractedQuestion>(
-      `/workspaces/${encodeURIComponent(workspaceId)}/questions/${encodeURIComponent(questionId)}/tags`,
-      {
-        method: "PATCH",
-        body: JSON.stringify(tags),
-      },
-    );
-  } catch {
-    return null;
-  }
+): Promise<ExtractedQuestion> {
+  return apiFetch(
+    `${workspacePath(workspaceId)}/questions/${encodeURIComponent(questionId)}/tags`,
+    { method: "PATCH", body: JSON.stringify(tags) },
+    AI_TIMEOUT_MS,
+  );
 }
 
-export async function confirmQuestionTags(
-  workspaceId: string,
-  questionId: string,
-): Promise<ExtractedQuestion | null> {
-  try {
-    return await apiFetch<ExtractedQuestion>(
-      `/workspaces/${encodeURIComponent(workspaceId)}/questions/${encodeURIComponent(questionId)}/tags/confirm`,
-      { method: "POST" },
-    );
-  } catch {
-    return null;
-  }
+export function confirmQuestionTags(workspaceId: string, questionId: string): Promise<ExtractedQuestion> {
+  return apiFetch(
+    `${workspacePath(workspaceId)}/questions/${encodeURIComponent(questionId)}/tags/confirm`,
+    { method: "POST" },
+    AI_TIMEOUT_MS,
+  );
 }
 
-export async function saveExamContext(
-  workspaceId: string,
-  context: Partial<ExamContext>,
-): Promise<ExamContext | null> {
-  try {
-    return await apiFetch<ExamContext>(
-      `/workspaces/${encodeURIComponent(workspaceId)}/exam-context`,
-      {
-        method: "PUT",
-        body: JSON.stringify({
-          examType: context.examType ?? "Final",
-          lecturer: context.lecturer ?? "",
-          date: context.date ?? "",
-          syllabus: context.syllabus ?? null,
-        }),
-      },
-    );
-  } catch {
-    return null;
-  }
+export function saveExamContext(workspaceId: string, context: Partial<ExamContext>): Promise<ExamContext> {
+  return apiFetch(
+    `${workspacePath(workspaceId)}/exam-context`,
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        examType: context.examType ?? "Final",
+        lecturer: context.lecturer ?? "",
+        date: context.date ?? "",
+        syllabus: context.syllabus ?? null,
+      }),
+    },
+    AI_TIMEOUT_MS,
+  );
 }
 
-export async function regenerateInsight(
+export function regenerateInsight(
   workspaceId: string,
   toolKey: string,
-): Promise<{ type: string; updatedCount: number; workspaceId: string } | null> {
-  try {
-    return await apiFetch(
-      `/workspaces/${encodeURIComponent(workspaceId)}/insights/${encodeURIComponent(toolKey)}/regenerate`,
-      { method: "POST" },
-    );
-  } catch {
-    return null;
-  }
+): Promise<{ type: string; updatedCount: number; workspaceId: string }> {
+  return apiFetch(
+    `${workspacePath(workspaceId)}/insights/${encodeURIComponent(toolKey)}/regenerate`,
+    { method: "POST" },
+    AI_TIMEOUT_MS,
+  );
 }
 
-export async function generatePracticeSet(
+export function generatePracticeSet(
   workspaceId: string,
   count: number,
   topics: string[],
-): Promise<{ id: string; items: PracticeQuestion[] } | null> {
-  try {
-    return await apiFetch(
-      `/workspaces/${encodeURIComponent(workspaceId)}/practice-sets`,
-      {
-        method: "POST",
-        body: JSON.stringify({ count, topics }),
-        signal: AbortSignal.timeout(15000),
-      },
-    );
-  } catch {
-    return null;
-  }
+): Promise<{ id: string; items: PracticeQuestion[] }> {
+  return apiFetch(
+    `${workspacePath(workspaceId)}/practice-sets`,
+    { method: "POST", body: JSON.stringify({ count, topics }) },
+    AI_TIMEOUT_MS,
+  );
 }
 
-export async function ratePracticeItem(
+export function ratePracticeItem(
   workspaceId: string,
   itemId: string,
   rating: SelfReportRating,
-): Promise<{ item: PracticeQuestion; ratedCount: number; totalCount: number } | null> {
-  try {
-    return await apiFetch(
-      `/workspaces/${encodeURIComponent(workspaceId)}/practice-sets/items/${encodeURIComponent(itemId)}/rating`,
-      {
-        method: "PUT",
-        body: JSON.stringify({ rating }),
-      },
-    );
-  } catch {
-    return null;
-  }
+): Promise<{ item: PracticeQuestion; ratedCount: number; totalCount: number }> {
+  return apiFetch(`${workspacePath(workspaceId)}/practice-sets/items/${encodeURIComponent(itemId)}/rating`, {
+    method: "PUT",
+    body: JSON.stringify({ rating }),
+  });
 }
 
 export interface SearchFilters {
@@ -282,9 +255,11 @@ export async function searchAcrossWorkspaces(
   if (Array.from(params.keys()).length === 0) return [];
 
   try {
-    return await apiFetch<SearchResult[]>(`/search?${params.toString()}`);
-  } catch {
-    return fallbackSearchMock(query);
+    // The query is embedded by a language model, so allow more than the default.
+    return await apiFetch<SearchResult[]>(`/search?${params.toString()}`, {}, 40_000);
+  } catch (error) {
+    // Sample results only stand in for an unreachable server, never for a refused request.
+    return isOffline(error) ? fallbackSearchMock(query) : [];
   }
 }
 
@@ -342,83 +317,52 @@ function fallbackSearchMock(query: string): SearchResult[] {
   return results;
 }
 
-export async function loginUser(
-  email: string,
-  password: string,
-): Promise<boolean> {
-  try {
-    const res = await apiFetch<{ accessToken: string }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    if (res.accessToken) {
-      setAuthToken(res.accessToken);
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
+async function authenticate(path: string, body: object): Promise<void> {
+  const tokens = await apiFetch<AuthTokens>(path, { method: "POST", body: JSON.stringify(body) });
+  setSession(tokens.accessToken, tokens.refreshToken ?? null);
 }
 
-export async function registerUser(
-  email: string,
-  password: string,
-  fullName?: string,
-): Promise<boolean> {
-  try {
-    const res = await apiFetch<{ accessToken: string }>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify({
-        email,
-        password,
-        fullName: fullName || email.split("@")[0],
-      }),
-    });
-    if (res.accessToken) {
-      setAuthToken(res.accessToken);
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
+export function loginUser(email: string, password: string): Promise<void> {
+  return authenticate("/auth/login", { email, password });
 }
 
-export async function updateUserProfile(profile: {
-  name?: string;
-  email?: string;
-  program?: string;
-}): Promise<boolean> {
-  try {
-    await apiFetch("/users/me", {
+export function registerUser(email: string, password: string): Promise<void> {
+  return authenticate("/auth/register", { email, password, fullName: email.split("@")[0] });
+}
+
+// Forgets the session at once; telling the server to revoke the token is best effort.
+export function logoutUser(): void {
+  if (getAuthToken()) void apiRequest("/auth/logout", { method: "POST" }).catch(() => {});
+  clearSession();
+}
+
+interface ProfileResponse {
+  fullName: string;
+  email: string;
+  institution: string;
+}
+
+const toProfile = (p: ProfileResponse): UserProfile => ({ name: p.fullName, email: p.email, program: p.institution });
+
+export async function getCurrentUser(): Promise<UserProfile> {
+  return toProfile(await apiFetch<ProfileResponse>("/users/me"));
+}
+
+export async function updateUserProfile(profile: UserProfile): Promise<UserProfile> {
+  return toProfile(
+    await apiFetch<ProfileResponse>("/users/me", {
       method: "PATCH",
-      body: JSON.stringify({
-        fullName: profile.name,
-        email: profile.email,
-        institution: profile.program,
-      }),
-    });
-    return true;
-  } catch {
-    return false;
-  }
+      body: JSON.stringify({ fullName: profile.name, email: profile.email, institution: profile.program }),
+    }),
+  );
 }
 
-export async function exportWorkspaceZip(
-  workspaceId: string,
-): Promise<Blob | null> {
-  try {
-    const headers = new Headers();
-    const token = getAuthToken();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    const res = await fetch(
-      `${API_BASE}/workspaces/${encodeURIComponent(workspaceId)}/export/download`,
-      { headers, signal: AbortSignal.timeout(10000), cache: "no-store" },
-    );
-    if (!res.ok) return null;
-    return await res.blob();
-  } catch {
-    return null;
-  }
+export async function deleteCurrentUser(): Promise<void> {
+  await apiFetch<void>("/users/me", { method: "DELETE" });
+  clearSession();
+}
+
+export async function exportWorkspaceZip(workspaceId: string): Promise<Blob> {
+  const res = await apiRequest(`${workspacePath(workspaceId)}/export/download`, {}, AI_TIMEOUT_MS);
+  return res.blob();
 }

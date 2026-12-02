@@ -16,6 +16,7 @@ from app.infrastructure.db.models import (
     WorkspaceModel,
 )
 from app.schemas.domain import SearchResult
+from app.services.workspace_service import owned_by
 
 
 def _keyword_score(query: str, *fields: Optional[str]) -> float:
@@ -56,6 +57,7 @@ def _matches_filters(
 async def search_across_workspaces_service(
     session: Session,
     *,
+    user_id: str,
     q: str = "",
     workspace: Optional[str] = None,
     course: Optional[str] = None,
@@ -77,7 +79,7 @@ async def search_across_workspaces_service(
     if not q_clean and not has_any_filter:
         return []
 
-    workspaces = list(session.exec(select(WorkspaceModel)).all())
+    workspaces = list(session.exec(select(WorkspaceModel).where(owned_by(user_id))).all())
     if ws_filter:
         workspaces = [w for w in workspaces if w.id == ws_filter]
     if course_filter:

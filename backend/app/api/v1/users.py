@@ -5,6 +5,7 @@ from app.infrastructure.db.session import get_session
 from app.schemas.auth import UpdateUserProfileRequest, UserProfile
 from app.services.auth_service import (
     delete_user_account_service,
+    get_current_user,
     get_optional_user,
     update_user_profile_service,
 )
@@ -34,7 +35,7 @@ def update_my_profile(
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_account(
-    user: UserModel = Depends(get_optional_user),
+    user: UserModel = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> None:
     delete_user_account_service(session, user)

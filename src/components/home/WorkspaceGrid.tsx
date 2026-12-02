@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { errorMessage } from "@/lib/api";
 import type { Workspace } from "@/lib/types";
-import { createWorkspace, useWorkspaces } from "@/lib/workspaceStore";
+import { useWorkspaceList } from "@/lib/useWorkspaceList";
 import { NewWorkspaceDialog } from "./NewWorkspaceDialog";
 
 const badgeTints = ["bg-bg text-brand", "bg-warn-bg text-ink", "bg-success-bg text-[#1f7a46]", "bg-danger-bg text-[#b3392f]"];
@@ -36,7 +37,7 @@ function WorkspaceCard({
       <div className="flex items-start justify-between">
         <span className={`flex h-11 w-11 items-center justify-center rounded-full text-lg ${tint}`}>▤</span>
         <div
-          className="relative"
+          className={`relative ${menuOpen ? "z-20" : "z-10"}`} // above the card's stretched link
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget)) setMenuOpen(false);
           }}
@@ -112,21 +113,47 @@ function WorkspaceCard({
   );
 }
 
-export function WorkspaceGrid({ initial }: { initial: Workspace[] }) {
+export function WorkspaceGrid() {
   const router = useRouter();
-  const { workspaces, update } = useWorkspaces(initial);
+  const { status, error, workspaces, reload, create, rename, remove } = useWorkspaceList();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
 
-  function handleCreate(name: string, fileNames: string[]) {
-    const created = createWorkspace(name, fileNames);
-    update((current) => [created, ...current]);
-    setDialogOpen(false);
-    router.push(`/w/${created.id}`);
+  function openDialog() {
+    setCreateError(null);
+    setDialogOpen(true);
+  }
+
+  async function handleCreate(name: string, files: File[]) {
+    setCreating(true);
+    setCreateError(null);
+    setNotice(null);
+    try {
+      const created = await create(name, files);
+      setDialogOpen(false);
+      if (created.uploadError) setNotice(`"${name}" was created, but its papers were not uploaded. ${created.uploadError}`);
+      else router.push(`/w/${created.id}`);
+    } catch (cause) {
+      setCreateError(errorMessage(cause));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function attempt(action: () => Promise<void>) {
+    setNotice(null);
+    try {
+      await action();
+    } catch (cause) {
+      setNotice(errorMessage(cause));
+    }
   }
 
   function handleDelete(ws: Workspace) {
-    if (window.confirm(`Delete "${ws.name}"? This removes the workspace from your list.`)) {
-      update((current) => current.filter((w) => w.id !== ws.id));
+    if (window.confirm(`Delete "${ws.name}"? This removes the workspace and its papers.`)) {
+      void attempt(() => remove(ws.id));
     }
   }
 
@@ -139,18 +166,41 @@ export function WorkspaceGrid({ initial }: { initial: Workspace[] }) {
         </div>
         <button
           type="button"
-          onClick={() => setDialogOpen(true)}
-          className="rounded-full bg-brand px-6 py-3 text-[15px] text-white"
+          onClick={openDialog}
+          disabled={status === "loading" || status === "error"}
+          className="rounded-full bg-brand px-6 py-3 text-[15px] text-white disabled:opacity-50"
         >
           New workspace
         </button>
       </div>
 
+      {status === "loading" && (
+        <p role="status" className="mt-6 text-[15px] text-muted">
+          Loading your workspaces…
+        </p>
+      )}
+      {status === "offline" && (
+        <p role="status" className="mt-6 rounded-2xl bg-warn-bg px-4 py-3 text-[13px]">
+          Cannot reach the server. Showing data saved in this browser; changes stay on this device.
+        </p>
+      )}
+      {(error || notice) && (
+        <p role="alert" className="mt-6 rounded-2xl bg-danger-bg px-4 py-3 text-[13px] text-[#b3392f]">
+          {error ?? notice}{" "}
+          {error && (
+            <button type="button" onClick={() => void reload()} className="underline">
+              Try again
+            </button>
+          )}
+        </p>
+      )}
+
       <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <li>
           <button
             type="button"
-            onClick={() => setDialogOpen(true)}
+            onClick={openDialog}
+            disabled={status === "loading" || status === "error"}
             className="flex h-full min-h-44 w-full flex-col items-start justify-between rounded-[24px] border-2 border-dashed border-brand bg-bg p-5 text-left"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-2xl">+</span>
@@ -165,13 +215,20 @@ export function WorkspaceGrid({ initial }: { initial: Workspace[] }) {
             key={ws.id}
             ws={ws}
             tint={badgeTints[i % badgeTints.length]}
-            onRename={(name) => update((current) => current.map((w) => (w.id === ws.id ? { ...w, name } : w)))}
+            onRename={(name) => void attempt(() => rename(ws.id, name))}
             onDelete={() => handleDelete(ws)}
           />
         ))}
       </ul>
 
-      {dialogOpen && <NewWorkspaceDialog onClose={() => setDialogOpen(false)} onCreate={handleCreate} />}
+      {dialogOpen && (
+        <NewWorkspaceDialog
+          busy={creating}
+          error={createError}
+          onClose={() => !creating && setDialogOpen(false)}
+          onCreate={handleCreate}
+        />
+      )}
     </main>
   );
 }
