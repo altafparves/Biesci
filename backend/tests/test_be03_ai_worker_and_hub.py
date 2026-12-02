@@ -26,8 +26,9 @@ def client(tmp_path):
         yield test_client
 
 
-def test_provider_chain_prioritizes_openrouter_gemini4():
+def test_provider_chain_prioritizes_openrouter_option1():
     settings = Settings(
+        _env_file=None,
         llm_provider="auto",
         openrouter_api_key="sk-or-test-key",
         gemini_api_key="gm-test-key",
@@ -37,14 +38,21 @@ def test_provider_chain_prioritizes_openrouter_gemini4():
     chain = adapter.get_provider_chain()
     names = [t.name for t in chain]
     assert names[0] == "openrouter-primary"
-    assert chain[0].vision_model == "google/gemini-4-hydrogen"
-    assert chain[0].reasoning_model == "google/gemini-4-argon"
-    assert chain[0].embedding_model == "google/gemini-embedding-2"
-    assert "openrouter-secondary" in names
+    assert chain[0].vision_model == "google/gemini-2.5-flash-lite"
+    assert chain[0].reasoning_model == "deepseek/deepseek-v4.1-flash"
+    assert chain[0].embedding_model == "qwen/qwen3-embedding-8b"
+    assert chain[1].name == "openrouter-secondary"
+    assert chain[1].vision_model == "google/gemini-3.1-flash-lite"
+    assert chain[1].reasoning_model == "google/gemini-2.5-flash-lite"
+    assert chain[1].embedding_model == "openai/text-embedding-3-small"
     assert "openrouter-free" in names
     assert "gemini-free-tier" in names
     assert "groq-free-tier" in names
     assert names[-1] == "heuristic"
+
+
+def test_cosine_similarity_handles_mismatched_embedding_dimensions():
+    assert cosine_similarity([1.0, 0.0], [1.0, 0.0, 0.0]) == 0.0
 
 
 def test_automatic_failover_on_upstream_402_or_429_to_heuristic():

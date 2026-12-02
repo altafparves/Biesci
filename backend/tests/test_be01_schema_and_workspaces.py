@@ -36,19 +36,19 @@ def test_eleven_normalized_tables_registered(client):
         "processing_jobs",
     }
     assert expected.issubset(table_names)
-    # Check QuestionModel has embedding column for google/gemini-embedding-2
+    # Check QuestionModel has flexible JSON embedding column (e.g. qwen/qwen3-embedding-8b)
     q_cols = set(SQLModel.metadata.tables["questions"].columns.keys())
     assert "embedding" in q_cols
 
 
-def test_health_reports_openrouter_gemini4_defaults(client):
+def test_health_reports_openrouter_option1_defaults(client):
     res = client.get("/api/v1/health")
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ok"
-    assert body["openrouterVisionModel"] == "google/gemini-4-hydrogen"
-    assert body["openrouterReasoningModel"] == "google/gemini-4-argon"
-    assert body["openrouterEmbeddingModel"] == "google/gemini-embedding-2"
+    assert body["openrouterVisionModel"] == "google/gemini-2.5-flash-lite"
+    assert body["openrouterReasoningModel"] == "deepseek/deepseek-v4.1-flash"
+    assert body["openrouterEmbeddingModel"] == "qwen/qwen3-embedding-8b"
 
 
 def test_list_and_get_seeded_workspaces_match_frontend_types(client):

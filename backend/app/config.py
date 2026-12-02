@@ -23,14 +23,14 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "biesci-dev-jwt-secret-key-change-in-production"
     supabase_jwt_secret: str = ""
 
-    # OpenRouter Primary (100% Google Gemini 4 + Embedding-2 via OpenRouter)
+    # OpenRouter Primary (Option 1: Cost-optimized multi-vendor stack)
     llm_provider: str = "auto"
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_vision_model: str = "google/gemini-4-hydrogen"
-    openrouter_reasoning_model: str = "google/gemini-4-argon"
-    openrouter_embedding_model: str = "google/gemini-embedding-2"
-    openrouter_fallback_vision_model: str = "google/gemini-3.8-flash"
+    openrouter_vision_model: str = "google/gemini-2.5-flash-lite"
+    openrouter_reasoning_model: str = "deepseek/deepseek-v4.1-flash"
+    openrouter_embedding_model: str = "qwen/qwen3-embedding-8b"
+    openrouter_fallback_vision_model: str = "google/gemini-3.1-flash-lite"
     openrouter_fallback_free_model: str = "google/gemma-4-31b-it:free"
 
     # Secondary Failover: Google AI Studio Free Tier & Groq

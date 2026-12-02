@@ -54,10 +54,10 @@ def parse_json_payload(raw_content: str) -> dict[str, Any]:
 class MultiProviderAiAdapter:
     """
     Unified AI adapter implementing IOcrService, ILlmService, and IEmbeddingService.
-    Primary route: OpenRouter Paid Credits using 100% Google Gemini 4 & Embedding-2:
-      - Vision OCR & 5-Tag Classification: google/gemini-4-hydrogen
-      - Deep Reasoning & Practice Generation: google/gemini-4-argon
-      - Vector Embeddings: google/gemini-embedding-2
+    Primary route: OpenRouter Option 1 cost-optimized multi-vendor stack:
+      - Vision OCR & 5-Tag Classification: google/gemini-2.5-flash-lite
+      - Deep Reasoning & Practice Generation: deepseek/deepseek-v4.1-flash
+      - Vector Embeddings: qwen/qwen3-embedding-8b
     Automatic Failover Chain:
       OpenRouter Primary -> OpenRouter Secondary/Free -> Gemini AI Studio Free Tier -> Groq -> HeuristicAiEngine
     """
@@ -84,7 +84,7 @@ class MultiProviderAiAdapter:
                 },
                 timeout=35.0,
             )
-            # 1. OpenRouter Primary: Google Gemini 4 + Embedding-2
+            # 1. OpenRouter Primary: Option 1 Multi-Vendor Stack
             chain.append(
                 ProviderTarget(
                     name="openrouter-primary",
@@ -94,14 +94,14 @@ class MultiProviderAiAdapter:
                     embedding_model=s.openrouter_embedding_model,
                 )
             )
-            # 2. OpenRouter Secondary Fallback: Gemini 3.8 Flash / Hydrogen / Embedding-001
+            # 2. OpenRouter Secondary Fallback: Gemini 3.1 Flash Lite / Gemini 2.5 Flash Lite / OpenAI Embed Small
             chain.append(
                 ProviderTarget(
                     name="openrouter-secondary",
                     client=or_client,
                     vision_model=s.openrouter_fallback_vision_model,
                     reasoning_model=s.openrouter_vision_model,
-                    embedding_model="google/gemini-embedding-001",
+                    embedding_model="openai/text-embedding-3-small",
                 )
             )
             # 3. OpenRouter Free Fallback: Gemma 4 + Nemotron Free Embed
