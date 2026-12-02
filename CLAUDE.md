@@ -89,3 +89,13 @@ Biesci/
        - **Center (`Workshop Panel`):** Live feed of insight cards (`Topic Map`, `Lecturer Dossier`, `Exam Prediction`) + expandable `Practice Set` list
        - **Right (`Studio Panel`):** 4 on-demand generator buttons + dismissible post-upload Exam Context prompt card
      - **Settings (`/settings`):** Profile + Data & Privacy (Workspace ZIP export & account deletion)
+
+---
+
+## 💳 Subscription Plans (Frontend + Backend must follow)
+
+Approved design: `docs/superpowers/specs/2026-12-02-subscription-plans-design.md`
+
+- Plans: **Free**, **Cram** (Rp29k/mo), **Ace** (Rp59k/mo). Plan-based entitlements (not RBAC), enforced server-side; payment gateway is a dummy that just flips `user.plan`.
+- Backend owns the single `PLANS` config and limit checks (upload, workspace create, generators); blocked actions return an upgrade-required error.
+- Frontend reads plan data for `/pricing`, the landing pricing section, and upgrade prompts. Do not hardcode limits separately.
