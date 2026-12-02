@@ -26,7 +26,15 @@ def client(tmp_path):
         yield test_client
 
 
-def test_provider_chain_prioritizes_openrouter_option1():
+def test_provider_chain_prioritizes_openrouter_option1(monkeypatch):
+    for env_key in (
+        "OPENROUTER_VISION_MODEL",
+        "OPENROUTER_REASONING_MODEL",
+        "OPENROUTER_EMBEDDING_MODEL",
+        "OPENROUTER_FALLBACK_VISION_MODEL",
+        "OPENROUTER_FALLBACK_FREE_MODEL",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
     settings = Settings(
         _env_file=None,
         llm_provider="auto",

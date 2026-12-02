@@ -41,8 +41,25 @@ def test_eleven_normalized_tables_registered(client):
     assert "embedding" in q_cols
 
 
-def test_health_reports_openrouter_option1_defaults(client):
-    res = client.get("/api/v1/health")
+def test_health_reports_openrouter_option1_defaults(client, monkeypatch):
+    from app import main as app_main
+    from app.config import Settings, get_settings
+
+    for env_key in (
+        "OPENROUTER_VISION_MODEL",
+        "OPENROUTER_REASONING_MODEL",
+        "OPENROUTER_EMBEDDING_MODEL",
+        "OPENROUTER_FALLBACK_VISION_MODEL",
+        "OPENROUTER_FALLBACK_FREE_MODEL",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+    get_settings.cache_clear()
+    monkeypatch.setattr(app_main, "get_settings", lambda: Settings(_env_file=None))
+    try:
+        res = client.get("/api/v1/health")
+    finally:
+        get_settings.cache_clear()
+
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ok"
