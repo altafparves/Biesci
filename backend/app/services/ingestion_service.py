@@ -191,7 +191,7 @@ async def _process_single_source(
         raw_text=raw_text,
     )
 
-    # Compute semantic embeddings in one batch call via OpenRouter google/gemini-embedding-2 (with fallback)
+    # Compute semantic embeddings in one batch call via configured OpenRouter embedding model (qwen/qwen3-embedding-8b, with fallback)
     texts_to_embed = [q.text for q in extracted]
     embeddings = await ai.embed_texts(texts_to_embed) if texts_to_embed else []
     tag_sets = [

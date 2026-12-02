@@ -36,19 +36,36 @@ def test_eleven_normalized_tables_registered(client):
         "processing_jobs",
     }
     assert expected.issubset(table_names)
-    # Check QuestionModel has embedding column for google/gemini-embedding-2
+    # Check QuestionModel has flexible JSON embedding column (e.g. qwen/qwen3-embedding-8b)
     q_cols = set(SQLModel.metadata.tables["questions"].columns.keys())
     assert "embedding" in q_cols
 
 
-def test_health_reports_openrouter_gemini4_defaults(client):
-    res = client.get("/api/v1/health")
+def test_health_reports_openrouter_option1_defaults(client, monkeypatch):
+    from app import main as app_main
+    from app.config import Settings, get_settings
+
+    for env_key in (
+        "OPENROUTER_VISION_MODEL",
+        "OPENROUTER_REASONING_MODEL",
+        "OPENROUTER_EMBEDDING_MODEL",
+        "OPENROUTER_FALLBACK_VISION_MODEL",
+        "OPENROUTER_FALLBACK_FREE_MODEL",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+    get_settings.cache_clear()
+    monkeypatch.setattr(app_main, "get_settings", lambda: Settings(_env_file=None))
+    try:
+        res = client.get("/api/v1/health")
+    finally:
+        get_settings.cache_clear()
+
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "ok"
-    assert body["openrouterVisionModel"] == "google/gemini-4-hydrogen"
-    assert body["openrouterReasoningModel"] == "google/gemini-4-argon"
-    assert body["openrouterEmbeddingModel"] == "google/gemini-embedding-2"
+    assert body["openrouterVisionModel"] == "google/gemini-2.5-flash-lite"
+    assert body["openrouterReasoningModel"] == "deepseek/deepseek-v4.1-flash"
+    assert body["openrouterEmbeddingModel"] == "qwen/qwen3-embedding-8b"
 
 
 def test_list_and_get_seeded_workspaces_match_frontend_types(client):
