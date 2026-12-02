@@ -260,3 +260,69 @@ def test_insight_service_handles_empty_workspace_without_division_by_zero(client
         preds, total = svc.get_predictions("untitled")
         assert preds == []
         assert total == 0
+
+
+def test_exam_context_get_put_delete_and_auto_prediction_refresh(client):
+    from app.worker.hub import processing_hub
+
+    res = client.get("/api/v1/workspaces/algo/exam-context")
+    assert res.status_code == 200
+    ctx = res.json()
+    assert ctx["examType"] == "Final"
+    assert ctx["lecturer"] == "Dr. Lecturer A"
+    assert ctx["date"] == "2026-11-19"
+    assert ctx["daysLeft"] == 21
+
+    # Invalid date -> 422
+    bad_res = client.put(
+        "/api/v1/workspaces/algo/exam-context",
+        json={"examType": "Final", "lecturer": "Dr. Lecturer B", "date": "not-a-date"},
+    )
+    assert bad_res.status_code == 422
+
+    # Valid PUT -> updates context, adds zero-count syllabus topic, recomputes predictions, emits InsightsUpdated
+    put_res = client.put(
+        "/api/v1/workspaces/algo/exam-context",
+        json={
+            "examType": "Final",
+            "lecturer": "Dr. Lecturer B",
+            "date": "2026-11-19",
+            "syllabus": "Trees, Greedy, Quantum Computing",
+        },
+    )
+    assert put_res.status_code == 200
+    updated = put_res.json()
+    assert updated["lecturer"] == "Dr. Lecturer B"
+    assert updated["daysLeft"] == 21
+    assert "Quantum Computing" in (updated["syllabus"] or "")
+
+    events = processing_hub.get_recent_events("algo")
+    assert any(e["event"] == "InsightsUpdated" for e in events)
+
+    # Verify workspace topicMap includes Quantum Computing zero-count row
+    ws_res = client.get("/api/v1/workspaces/algo")
+    assert ws_res.status_code == 200
+    topics = {row["topic"]: row for row in ws_res.json()["topicMap"]}
+    assert "Quantum Computing" in topics
+    assert topics["Quantum Computing"]["appearsEveryYear"] is False
+    assert all(v == 0 for v in topics["Quantum Computing"]["counts"].values())
+
+    # DELETE clears targeting and recomputes generic predictions
+    del_res = client.delete("/api/v1/workspaces/algo/exam-context")
+    assert del_res.status_code == 200
+    cleared = del_res.json()
+    assert cleared["lecturer"] == ""
+    assert cleared["date"] == ""
+    assert cleared["daysLeft"] == 0
+    assert cleared["syllabus"] is None
+
+    # Missing workspace -> 404
+    assert client.get("/api/v1/workspaces/nonexistent/exam-context").status_code == 404
+    assert (
+        client.put(
+            "/api/v1/workspaces/nonexistent/exam-context",
+            json={"examType": "Final", "lecturer": "", "date": ""},
+        ).status_code
+        == 404
+    )
+    assert client.delete("/api/v1/workspaces/nonexistent/exam-context").status_code == 404
