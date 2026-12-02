@@ -203,3 +203,115 @@ def test_partial_tag_edit_and_multi_question_source_transition(client):
     assert "SourceStatusChanged" in event_names
     assert "InsightsUpdated" in event_names
 
+
+
+def test_list_and_filter_seeded_algo_questions(client):
+    # US4 AC: GET /workspaces/algo/questions?needsReview=true returns Question 4 (q-final-2024-4)
+    res_review = client.get("/api/v1/workspaces/algo/questions?needsReview=true")
+    assert res_review.status_code == 200
+    review_qs = res_review.json()
+    assert len(review_qs) == 1
+    q4 = review_qs[0]
+    assert q4["id"] == "q-final-2024-4"
+    assert q4["numberLabel"] == "Question 4"
+    assert q4["tags"]["topic"]["value"] == "Graph Traversal"
+    assert q4["tags"]["topic"]["confidence"] == 62
+    assert q4["tags"]["topic"]["lowConfidence"] is True
+
+    # Filter by topic
+    res_topic = client.get("/api/v1/workspaces/algo/questions?topic=Sorting")
+    assert res_topic.status_code == 200
+    assert [q["id"] for q in res_topic.json()] == ["q-final-2025-1"]
+
+    # Filter by year and type
+    res_yt = client.get("/api/v1/workspaces/algo/questions?year=2025&type=Calculation")
+    assert res_yt.status_code == 200
+    assert [q["id"] for q in res_yt.json()] == ["q-midterm-2025-2"]
+
+    # Filter by lecturer and sourceId
+    res_ls = client.get("/api/v1/workspaces/algo/questions?lecturer=Dr.%20Lecturer%20B&sourceId=f3")
+    assert res_ls.status_code == 200
+    assert [q["id"] for q in res_ls.json()] == ["q-final-2024-4"]
+
+    # Single question detail
+    res_one = client.get("/api/v1/workspaces/algo/questions/q-final-2024-4")
+    assert res_one.status_code == 200
+    assert res_one.json()["id"] == "q-final-2024-4"
+
+    # Non-existent workspace -> 404
+    res_404_ws = client.get("/api/v1/workspaces/does-not-exist/questions")
+    assert res_404_ws.status_code == 404
+
+    # Cross-workspace isolation -> 404
+    res_cross = client.get("/api/v1/workspaces/db/questions/q-final-2024-4")
+    assert res_cross.status_code == 404
+
+
+def test_patch_question_text_and_reject_blank_payload(client):
+    res = client.patch(
+        "/api/v1/workspaces/algo/questions/q-final-2025-1",
+        json={
+            "text": "Compare worst-case and average-case complexity of Merge Sort and Quick Sort.",
+            "numberLabel": "Question 1A",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["numberLabel"] == "Question 1A"
+    assert "average-case" in body["text"]
+
+    # Blank text rejected with 422
+    bad_res = client.patch(
+        "/api/v1/workspaces/algo/questions/q-final-2025-1",
+        json={"text": "   "},
+    )
+    assert bad_res.status_code == 422
+
+    # Blank tag rejected with 422
+    bad_tag = client.patch(
+        "/api/v1/workspaces/algo/questions/q-final-2025-1/tags",
+        json={"topic": "   "},
+    )
+    assert bad_tag.status_code == 422
+
+
+def test_patch_tags_transitions_final_2024_png_to_done(client):
+    res = client.patch(
+        "/api/v1/workspaces/algo/questions/q-final-2024-4/tags",
+        json={"topic": "Shortest Paths"},
+    )
+    assert res.status_code == 200
+    q4 = res.json()
+    assert q4["tags"]["topic"]["value"] == "Shortest Paths"
+    assert q4["tags"]["topic"]["confidence"] == 100
+    assert q4["tags"]["topic"]["lowConfidence"] is None
+    assert q4["confirmed"] is True
+
+    # Parent Final_2024.png transitions from needs_review -> done; workspace ready=11, needsReview=0
+    ws_res = client.get("/api/v1/workspaces/algo")
+    assert ws_res.status_code == 200
+    algo = ws_res.json()
+    assert algo["ready"] == 11
+    assert algo["needsReview"] == 0
+    f3 = next(f for f in algo["files"] if f["name"] == "Final_2024.png")
+    assert f3["status"] == "done"
+
+
+def test_confirm_tags_endpoint_transitions_final_2024_png_to_done(client):
+    res = client.post("/api/v1/workspaces/algo/questions/q-final-2024-4/tags/confirm")
+    assert res.status_code == 200
+    q4 = res.json()
+    assert q4["confirmed"] is True
+    assert q4["tags"]["topic"]["lowConfidence"] is None
+
+    ws_res = client.get("/api/v1/workspaces/algo")
+    assert ws_res.status_code == 200
+    algo = ws_res.json()
+    assert algo["ready"] == 11
+    assert algo["needsReview"] == 0
+    f3 = next(f for f in algo["files"] if f["name"] == "Final_2024.png")
+    assert f3["status"] == "done"
+
+    # Cross-workspace confirm returns 404
+    cross_res = client.post("/api/v1/workspaces/db/questions/q-final-2024-4/tags/confirm")
+    assert cross_res.status_code == 404

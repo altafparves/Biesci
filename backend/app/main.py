@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 from app.api.v1.auth import router as auth_router
 from app.api.v1.hub import router as hub_router
+from app.api.v1.questions import router as questions_router
 from app.api.v1.users import router as users_router
 from app.api.v1.workspaces import router as workspaces_router
 from app.config import get_settings
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
     application.include_router(auth_router, prefix="/api/v1")
     application.include_router(users_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
+    application.include_router(questions_router, prefix="/api/v1")
     application.include_router(hub_router, prefix="/api/v1")
     return application
 
