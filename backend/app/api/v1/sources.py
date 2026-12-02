@@ -1,5 +1,6 @@
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, File, UploadFile, status
+from app.api.deps import require_workspace_access
 from sqlmodel import Session
 from app.infrastructure.db.session import get_session
 from app.schemas.domain import CamelModel, ExamFile
@@ -12,7 +13,11 @@ from app.services.ingestion_service import (
     update_source_metadata_service,
 )
 
-router = APIRouter(prefix="/workspaces/{workspace_id}/sources", tags=["sources"])
+router = APIRouter(
+    prefix="/workspaces/{workspace_id}/sources",
+    tags=["sources"],
+    dependencies=[Depends(require_workspace_access)],
+)
 
 
 class UpdateSourceMetadataRequest(CamelModel):

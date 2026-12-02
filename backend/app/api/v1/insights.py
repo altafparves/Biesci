@@ -1,5 +1,6 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from app.api.deps import require_workspace_access
 from sqlmodel import Session, select
 from app.infrastructure.db.models import ExamContextModel, WorkspaceModel
 from app.infrastructure.db.session import get_session
@@ -12,7 +13,11 @@ from app.schemas.insights import (
 from app.services.insight_service import InsightService
 from app.worker.hub import processing_hub
 
-router = APIRouter(prefix="/workspaces/{workspace_id}/insights", tags=["insights"])
+router = APIRouter(
+    prefix="/workspaces/{workspace_id}/insights",
+    tags=["insights"],
+    dependencies=[Depends(require_workspace_access)],
+)
 
 VALID_INSIGHT_TYPES = ("topic-map", "lecturer-dossier", "exam-prediction")
 

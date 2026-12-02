@@ -17,7 +17,7 @@ from app.schemas.auth import (
     UpdateUserProfileRequest,
     UserProfile,
 )
-from app.services.workspace_service import delete_workspace_service
+from app.services.workspace_service import DEMO_USER_ID, delete_workspace_service
 
 bearer_scheme = HTTPBearer(auto_error=False)
 _REVOKED_TOKENS: set[str] = set()
@@ -135,8 +135,10 @@ def login_user_service(session: Session, body: LoginRequest) -> AuthTokenRespons
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    # Allow demo user login or verified password hash
-    if user.password_hash and not verify_password(body.password, user.password_hash):
+    # Only the seeded demo account may sign in without a password; accounts bridged from
+    # Supabase have no local hash and must not accept an arbitrary password.
+    passwordless_demo = user.id == DEMO_USER_ID and not user.password_hash
+    if not passwordless_demo and not verify_password(body.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -206,15 +208,15 @@ def get_optional_user(
 ) -> UserModel:
     if credentials is not None and credentials.credentials:
         return resolve_user_from_token(session, credentials.credentials)
-    demo = session.exec(
-        select(UserModel).where(UserModel.email == "deva@example.com")
-    ).first()
+    # Look the demo account up by id only: falling back to "any user" would expose a real account.
+    demo = session.get(UserModel, DEMO_USER_ID)
     if demo is None:
-        demo = session.exec(select(UserModel)).first()
-    if demo is None:
+        email_taken = session.exec(
+            select(UserModel).where(UserModel.email == "deva@example.com")
+        ).first()
         demo = UserModel(
-            id="user-deva-demo",
-            email="deva@example.com",
+            id=DEMO_USER_ID,
+            email="demo@biesci.local" if email_taken else "deva@example.com",
             full_name="Deva Zukananda",
             institution="DTETI UGM",
         )

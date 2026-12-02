@@ -2,6 +2,7 @@ from collections.abc import Generator
 import os
 from pathlib import Path
 from typing import Optional
+from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 from app.config import get_settings
@@ -23,13 +24,23 @@ def normalize_database_url(raw_url: str) -> str:
     return url
 
 
+def _enable_sqlite_wal(dbapi_connection, _record) -> None:
+    """Write-ahead logging lets reads continue while another request is writing."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.close()
+
+
 def _build_engine(db_url: str) -> Engine:
     normalized = normalize_database_url(db_url)
     if normalized.startswith("sqlite"):
-        return create_engine(
+        engine = create_engine(
             normalized,
-            connect_args={"check_same_thread": False},
+            # Wait for a competing writer instead of failing with "database is locked".
+            connect_args={"check_same_thread": False, "timeout": 30},
         )
+        event.listen(engine, "connect", _enable_sqlite_wal)
+        return engine
     connect_args = {}
     if ":6543" in normalized:
         connect_args["prepare_threshold"] = None

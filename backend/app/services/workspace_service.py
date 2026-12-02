@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 from typing import Optional
 import uuid
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, delete, or_, select
 from app.infrastructure.db.models import (
     ExamContextModel,
     LecturerDossierModel,
@@ -35,6 +35,21 @@ from app.schemas.domain import (
     UpdateWorkspaceRequest,
     Workspace,
 )
+
+# The seeded account that requests without a token act as.
+DEMO_USER_ID = "user-deva-demo"
+
+
+def owned_by(user_id: str):
+    """SQL filter for the workspaces a user may see. Rows without an owner belong to the demo account."""
+    if user_id == DEMO_USER_ID:
+        return or_(WorkspaceModel.user_id == user_id, WorkspaceModel.user_id.is_(None))  # type: ignore[union-attr]
+    return WorkspaceModel.user_id == user_id
+
+
+def can_access_workspace(ws_model: WorkspaceModel, user_id: str) -> bool:
+    return ws_model.user_id == user_id or (ws_model.user_id is None and user_id == DEMO_USER_ID)
+
 
 EXAM_KEYWORDS_RE = re.compile(
     r"\b(final|midterm|quiz|exam|uts|uas|paper|test|solutions?|semester|fall|spring)\b",
@@ -263,9 +278,11 @@ def hydrate_workspace(session: Session, ws_model: WorkspaceModel) -> Workspace:
     )
 
 
-def list_workspaces_service(session: Session) -> list[Workspace]:
+def list_workspaces_service(session: Session, user_id: str) -> list[Workspace]:
     ws_models = session.exec(
-        select(WorkspaceModel).order_by(WorkspaceModel.last_activity_at.desc())
+        select(WorkspaceModel)
+        .where(owned_by(user_id))
+        .order_by(WorkspaceModel.last_activity_at.desc())
     ).all()
     return [hydrate_workspace(session, w) for w in ws_models]
 
@@ -278,7 +295,7 @@ def get_workspace_service(session: Session, workspace_id: str) -> Optional[Works
 
 
 def create_workspace_service(
-    session: Session, body: CreateWorkspaceRequest
+    session: Session, body: CreateWorkspaceRequest, user_id: str
 ) -> Workspace:
     raw_name = (body.name or "").strip()
     if not raw_name or raw_name.lower() == "untitled":
@@ -293,6 +310,7 @@ def create_workspace_service(
 
     ws_model = WorkspaceModel(
         id=ws_id,
+        user_id=user_id,
         name=final_name,
         question_count_override=0,
         last_activity_at=now,

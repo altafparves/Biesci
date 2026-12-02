@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
+from app.api.deps import require_workspace_access
 from sqlmodel import Session, select
 from app.infrastructure.db.models import ExamContextModel, WorkspaceModel
 from app.infrastructure.db.session import get_session
@@ -8,7 +9,11 @@ from app.schemas.insights import UpsertExamContextRequest
 from app.services.insight_service import InsightService, compute_days_left
 from app.worker.hub import processing_hub
 
-router = APIRouter(prefix="/workspaces/{workspace_id}/exam-context", tags=["exam-context"])
+router = APIRouter(
+    prefix="/workspaces/{workspace_id}/exam-context",
+    tags=["exam-context"],
+    dependencies=[Depends(require_workspace_access)],
+)
 
 
 def _require_workspace(session: Session, workspace_id: str) -> WorkspaceModel:

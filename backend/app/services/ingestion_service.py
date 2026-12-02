@@ -174,8 +174,15 @@ async def _process_single_source(
         )
         return source_model
 
-    source_model.raw_extracted_text = raw_text or None
+    # Every AI call happens before the first change to the session. A pending write held across
+    # these slow requests locks SQLite for all other requests.
     ai = get_ai_adapter()
+    course_name = workspace.name
+    filename_meta = {
+        "year": source_model.year,
+        "examType": source_model.exam_type,
+        "lecturer": source_model.lecturer,
+    }
 
     extracted = await ai.extract_questions_from_document(
         file_bytes=norm_bytes,
@@ -187,20 +194,22 @@ async def _process_single_source(
     # Compute semantic embeddings in one batch call via OpenRouter google/gemini-embedding-2 (with fallback)
     texts_to_embed = [q.text for q in extracted]
     embeddings = await ai.embed_texts(texts_to_embed) if texts_to_embed else []
-
-    any_low_confidence = False
-    for idx, raw_q in enumerate(extracted):
-        q_id = f"q-{source_model.id}-{raw_q.question_number}-{uuid.uuid4().hex[:5]}"
-        tag_set = await ai.classify_question_tags(
+    tag_sets = [
+        await ai.classify_question_tags(
             question_text=raw_q.text,
-            course_name=workspace.name,
-            filename_meta={
-                "year": source_model.year,
-                "examType": source_model.exam_type,
-                "lecturer": source_model.lecturer,
-            },
+            course_name=course_name,
+            filename_meta=filename_meta,
             known_topics=known_topics,
         )
+        for raw_q in extracted
+    ]
+
+    session.refresh(workspace)  # other requests may have changed it during the AI calls
+    source_model.raw_extracted_text = raw_text or None
+    review_events: list[dict[str, Any]] = []
+    any_low_confidence = False
+    for idx, (raw_q, tag_set) in enumerate(zip(extracted, tag_sets)):
+        q_id = f"q-{source_model.id}-{raw_q.question_number}-{uuid.uuid4().hex[:5]}"
         needs_review = tag_set.has_low_confidence
         if needs_review:
             any_low_confidence = True
@@ -244,15 +253,7 @@ async def _process_single_source(
                 for t in (tag_set.course, tag_set.topic, tag_set.year, tag_set.lecturer, tag_set.type)
                 if t.low_confidence
             ]
-            await processing_hub.publish(
-                "TagsNeedReview",
-                workspace.id,
-                {
-                    "sourceId": source_model.id,
-                    "questionId": q_id,
-                    "lowConfidenceTags": low_keys,
-                },
-            )
+            review_events.append({"questionId": q_id, "lowConfidenceTags": low_keys})
 
     source_model.status = "needs_review" if any_low_confidence else "done"
     source_model.error_reason = None
@@ -266,6 +267,12 @@ async def _process_single_source(
     session.commit()
     session.refresh(source_model)
 
+    for review in review_events:
+        await processing_hub.publish(
+            "TagsNeedReview",
+            workspace.id,
+            {"sourceId": source_model.id, **review},
+        )
     await processing_hub.publish(
         "QuestionsExtracted",
         workspace.id,
@@ -330,7 +337,8 @@ async def ingest_source_batch_service(
         for fname, ext, content_type, data in validated:
             sid = f"src-{uuid.uuid4().hex[:8]}"
             year, exam_type, lecturer, meta = infer_file_metadata(fname, default_lecturer)
-            storage_path = f"{workspace_id}/{year}/{sid}_{fname}"
+            safe_name = Path(fname.replace("\\", "/")).name
+            storage_path = f"{workspace_id}/{year}/{sid}_{safe_name}"
             storage.save_file(storage_path=storage_path, data=data, content_type=content_type)
 
             sm = SourceFileModel(

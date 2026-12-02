@@ -13,20 +13,25 @@ from app.infrastructure.db.models import (
 )
 from app.infrastructure.storage import get_file_storage
 from app.schemas.export import ExportJobResponse
-from app.services.workspace_service import hydrate_question_dto, hydrate_workspace
+from app.services.workspace_service import (
+    can_access_workspace,
+    hydrate_question_dto,
+    hydrate_workspace,
+    owned_by,
+)
 from app.worker.hub import processing_hub
 from app.worker.queue import job_queue
 
 
 async def build_workspace_export_zip(
-    session: Session, workspace_id: str
+    session: Session, workspace_id: str, user_id: str
 ) -> Optional[bytes]:
-    """Assemble a portable ZIP archive for a single workspace or all workspaces."""
+    """Assemble a portable ZIP archive for a single workspace or all of the user's workspaces."""
     if workspace_id == "all":
-        workspaces = list(session.exec(select(WorkspaceModel)).all())
+        workspaces = list(session.exec(select(WorkspaceModel).where(owned_by(user_id))).all())
     else:
         ws = session.get(WorkspaceModel, workspace_id)
-        if ws is None:
+        if ws is None or not can_access_workspace(ws, user_id):
             return None
         workspaces = [ws]
 
@@ -86,26 +91,31 @@ async def build_workspace_export_zip(
             source_files = session.exec(
                 select(SourceFileModel).where(SourceFileModel.workspace_id == ws_model.id)
             ).all()
+            used_names: set[str] = set()
             for sf in source_files:
                 if not sf.storage_path:
                     continue
-                try:
-                    raw_bytes = await storage.download_file(sf.storage_path)
-                    zf.writestr(f"{prefix}/originals/{sf.name}", raw_bytes)
-                except FileNotFoundError:
+                raw_bytes = storage.get_file_bytes(sf.storage_path)
+                if raw_bytes is None:
                     continue
+                # Keep only the base name, and keep both copies when two uploads share it.
+                file_name = Path(sf.name.replace("\\", "/")).name or sf.id
+                if file_name in used_names:
+                    file_name = f"{sf.id}_{file_name}"
+                used_names.add(file_name)
+                zf.writestr(f"{prefix}/originals/{file_name}", raw_bytes)
 
     return buf.getvalue()
 
 
 async def create_export_job_service(
-    session: Session, workspace_id: str
+    session: Session, workspace_id: str, user_id: str
 ) -> Optional[ExportJobResponse]:
     if workspace_id != "all" and session.get(WorkspaceModel, workspace_id) is None:
         return None
 
     async def _work(job_id: str) -> dict[str, str]:
-        archive_bytes = await build_workspace_export_zip(session, workspace_id)
+        archive_bytes = await build_workspace_export_zip(session, workspace_id, user_id)
         if archive_bytes is None:
             raise ValueError(f"Workspace '{workspace_id}' not found")
         base_dir = Path(
@@ -119,6 +129,7 @@ async def create_export_job_service(
         return {
             "archivePath": str(archive_path),
             "workspaceId": workspace_id,
+            "ownerId": user_id,
         }
 
     job = await job_queue.run_job(
@@ -140,7 +151,7 @@ async def create_export_job_service(
 
 
 def get_export_zip_for_job(
-    session: Session, workspace_id: str, job_id: str
+    session: Session, workspace_id: str, job_id: str, user_id: str
 ) -> Optional[bytes]:
     job = session.get(ProcessingJobModel, job_id)
     if (
@@ -148,6 +159,9 @@ def get_export_zip_for_job(
         or job.workspace_id != workspace_id
         or job.job_type != "workspace_export"
     ):
+        return None
+    # An "all" export holds one user's data, so only that user may download it.
+    if (job.result_payload or {}).get("ownerId") != user_id:
         return None
     archive_path_str = (job.result_payload or {}).get("archivePath")
     if not archive_path_str:
