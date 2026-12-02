@@ -326,3 +326,63 @@ def test_exam_context_get_put_delete_and_auto_prediction_refresh(client):
         == 404
     )
     assert client.delete("/api/v1/workspaces/nonexistent/exam-context").status_code == 404
+
+
+def test_insights_topic_map_lecturers_dossier_predictions_and_regenerate(client):
+    from app.worker.hub import processing_hub
+
+    # Topic Map
+    tm_res = client.get("/api/v1/workspaces/algo/insights/topic-map")
+    assert tm_res.status_code == 200
+    tm = tm_res.json()
+    assert len(tm["years"]) == 5
+    assert len(tm["rows"]) == 8
+    by_topic = {r["topic"]: r for r in tm["rows"]}
+    assert "Network Flow" in by_topic
+    assert by_topic["Network Flow"]["appearsEveryYear"] is False
+
+    # Slice-filtered Topic Map
+    filt_res = client.get(
+        "/api/v1/workspaces/algo/insights/topic-map?examType=Final&lecturer=Dr.%20Lecturer%20A"
+    )
+    assert filt_res.status_code == 200
+    filt_rows = filt_res.json()["rows"]
+    assert len(filt_rows) == 8
+    assert all(len(r["slices"]) == 1 for r in filt_rows)
+
+    # Lecturers list
+    lec_res = client.get("/api/v1/workspaces/algo/insights/lecturers")
+    assert lec_res.status_code == 200
+    lecturers = lec_res.json()
+    assert len(lecturers) == 2
+
+    # Case-insensitive dossier lookup & 404 on unknown
+    dos_res = client.get("/api/v1/workspaces/algo/insights/lecturers/dr.%20lecturer%20a/dossier")
+    assert dos_res.status_code == 200
+    assert dos_res.json()["lecturer"] == "Dr. Lecturer A"
+    assert client.get("/api/v1/workspaces/algo/insights/lecturers/unknown/dossier").status_code == 404
+
+    # Predictions
+    pred_res = client.get("/api/v1/workspaces/algo/insights/predictions")
+    assert pred_res.status_code == 200
+    pred_body = pred_res.json()
+    assert pred_body["predictionTotal"] == 12
+    assert pred_body["context"]["lecturer"] == "Dr. Lecturer A"
+    assert len(pred_body["predictions"]) >= 4
+
+    # Regenerate endpoints & ProcessingHub events
+    processing_hub.clear_history()
+    for itype in ("topic-map", "lecturer-dossier", "exam-prediction"):
+        reg_res = client.post(f"/api/v1/workspaces/algo/insights/{itype}/regenerate")
+        assert reg_res.status_code == 200
+        body = reg_res.json()
+        assert body["type"] == itype
+        assert body["workspaceId"] == "algo"
+        assert body["updatedCount"] >= 1
+
+    events = [e for e in processing_hub.get_recent_events("algo") if e["event"] == "InsightsUpdated"]
+    assert len(events) == 3
+
+    # Unknown insight type -> 400
+    bad_reg = client.post("/api/v1/workspaces/algo/insights/invalid-widget/regenerate")
+    assert bad_reg.status_code == 400
