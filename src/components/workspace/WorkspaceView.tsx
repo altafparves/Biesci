@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { getWorkspace } from "@/lib/api";
 import type { Workspace } from "@/lib/types";
 import { useWorkspaces } from "@/lib/workspaceStore";
 import { AccountMenu } from "@/components/AccountMenu";
@@ -17,9 +18,20 @@ const NO_WORKSPACES: Workspace[] = [];
 const subscribeNothing = () => () => {};
 
 export function WorkspaceView({ ws }: { ws: Workspace }) {
+  const [workspace, setWorkspace] = useState<Workspace>(ws);
+
+  const refreshWorkspace = useCallback(async () => {
+    const updated = await getWorkspace(ws.id);
+    if (updated) setWorkspace(updated);
+  }, [ws.id]);
+
   // Nothing has been generated for a workspace until it has at least one kind of insight.
   const hasInsights =
-    ws.topicMap.length + ws.dossiers.length + ws.predictions.length + ws.practiceSet.length > 0;
+    workspace.topicMap.length +
+      workspace.dossiers.length +
+      workspace.predictions.length +
+      workspace.practiceSet.length >
+    0;
 
   return (
     <main className="min-h-screen px-8 py-10">
@@ -27,26 +39,26 @@ export function WorkspaceView({ ws }: { ws: Workspace }) {
         <Link href="/" className="rounded-full bg-surface px-5 py-2.5 text-[15px] shadow-sm">
           ← Home
         </Link>
-        <h1 className="font-serif text-[28px]">{ws.name}</h1>
+        <h1 className="font-serif text-[28px]">{workspace.name}</h1>
         <div className="ml-auto">
           <AccountMenu />
         </div>
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-[320px_1fr_320px]">
-        <SourcesPanel ws={ws} />
+        <SourcesPanel ws={workspace} onRefresh={refreshWorkspace} />
         <div className="space-y-6">
           {!hasInsights ? (
             <EmptyWorkspaceState />
           ) : (
             <>
-              {ws.topicMap.length > 0 && <TopicMap ws={ws} />}
-              <LecturerDossier dossiers={ws.dossiers} />
-              <ExamPrediction ws={ws} />
-              <PracticeSet questions={ws.practiceSet} />
+              {workspace.topicMap.length > 0 && <TopicMap ws={workspace} />}
+              <LecturerDossier dossiers={workspace.dossiers} />
+              <ExamPrediction ws={workspace} />
+              <PracticeSet questions={workspace.practiceSet} workspaceId={workspace.id} />
             </>
           )}
         </div>
-        <StudioPanel ws={ws} />
+        <StudioPanel ws={workspace} onRefresh={refreshWorkspace} />
       </div>
     </main>
   );

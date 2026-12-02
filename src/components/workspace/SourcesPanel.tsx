@@ -1,6 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
+import {
+  confirmQuestionTags,
+  saveExamContext,
+  updateQuestionTags,
+  uploadSourceFiles,
+} from "@/lib/api";
 import type { ExamContext, ExamFile, ExtractedQuestion, Workspace } from "@/lib/types";
 
 const statusStyle: Record<ExamFile["status"], string> = {
@@ -158,7 +164,13 @@ function FileRow({
   );
 }
 
-export function SourcesPanel({ ws }: { ws: Workspace }) {
+export function SourcesPanel({
+  ws,
+  onRefresh,
+}: {
+  ws: Workspace;
+  onRefresh?: () => Promise<void> | void;
+}) {
   const [files, setFiles] = useState<ExamFile[]>(ws.files);
   const [open, setOpen] = useState<number | null>(ws.years[ws.years.length - 1] ?? null);
   const [showOlder, setShowOlder] = useState(false);
@@ -178,7 +190,7 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
   const needsReview = files.filter((f) => f.status === "needs_review").length;
   const failed = files.filter((f) => f.status === "failed").length;
 
-  function addFiles(list: FileList | null) {
+  async function addFiles(list: FileList | null) {
     const accepted = Array.from(list ?? []).filter((f) => isAccepted(f.name));
     if (accepted.length === 0) return;
     const year = open ?? years[0] ?? new Date().getFullYear();
@@ -193,6 +205,10 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
       })),
     ]);
     setOpen(year);
+    const uploaded = await uploadSourceFiles(ws.id, accepted);
+    if (uploaded) {
+      await onRefresh?.();
+    }
   }
 
   // Updates one extracted question; the file turns "done" once no question still needs review.
@@ -207,18 +223,26 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
     );
   }
 
-  const confirmQuestion = (fileId: string, questionId: string) =>
+  const confirmQuestion = (fileId: string, questionId: string) => {
     updateQuestion(fileId, questionId, (q) => ({
       ...q,
       confirmed: true,
       tags: { ...q.tags, topic: { ...q.tags.topic, lowConfidence: false } },
     }));
+    void confirmQuestionTags(ws.id, questionId).then((res) => {
+      if (res) void onRefresh?.();
+    });
+  };
 
-  const editTopic = (fileId: string, questionId: string, value: string) =>
+  const editTopic = (fileId: string, questionId: string, value: string) => {
     updateQuestion(fileId, questionId, (q) => ({
       ...q,
       tags: { ...q.tags, topic: { ...q.tags.topic, value, confidence: 100, lowConfidence: false } },
     }));
+    void updateQuestionTags(ws.id, questionId, { topic: value }).then((res) => {
+      if (res) void onRefresh?.();
+    });
+  };
 
   function changeContext<K extends keyof ExamContext>(key: K, value: ExamContext[K]) {
     setContext((current) => ({ ...current, [key]: value }));
@@ -357,8 +381,13 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
       <form
         data-exam-context
         className="mt-6 rounded-2xl bg-bg p-4"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
+          const saved = await saveExamContext(ws.id, context);
+          if (saved) {
+            setContext(saved);
+            await onRefresh?.();
+          }
           setDirty(false);
         }}
       >
