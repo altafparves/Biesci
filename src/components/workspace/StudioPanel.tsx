@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { generatePracticeSet, regenerateInsight } from "@/lib/api";
 import type { Workspace } from "@/lib/types";
 
 const GENERATE_DURATION_MS = 2000; // the prototype only simulates generation
@@ -16,7 +17,13 @@ const tools = [
   { key: "practice-set", title: "Practice set", sub: "Configure below", icon: "✎", tint: "bg-warn-bg text-ink" },
 ];
 
-export function StudioPanel({ ws }: { ws: Workspace }) {
+export function StudioPanel({
+  ws,
+  onRefresh,
+}: {
+  ws: Workspace;
+  onRefresh?: () => Promise<void> | void;
+}) {
   const hasFiles = ws.files.length > 0;
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [generating, setGenerating] = useState<Record<string, boolean>>({});
@@ -32,10 +39,19 @@ export function StudioPanel({ ws }: { ws: Workspace }) {
     return () => pending.forEach((id) => window.clearTimeout(id));
   }, []);
 
-  // Simulates a generation run: the row shows "Generating" for a moment and then returns to "Generate".
-  function generate(key: string) {
+  // Calls FastAPI generator/regeneration endpoints and falls back to timed UI simulation when offline.
+  async function generate(key: string) {
     if (!hasFiles || generating[key]) return;
     setGenerating((current) => ({ ...current, [key]: true }));
+    const remoteResult =
+      key === "practice-set"
+        ? await generatePracticeSet(ws.id, count, Array.from(selected))
+        : await regenerateInsight(ws.id, key);
+    if (remoteResult) {
+      await onRefresh?.();
+      setGenerating((current) => ({ ...current, [key]: false }));
+      return;
+    }
     timers.current.push(
       window.setTimeout(() => setGenerating((current) => ({ ...current, [key]: false })), GENERATE_DURATION_MS),
     );

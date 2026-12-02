@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loginUser } from "@/lib/api";
 import { fieldClass } from "./AuthCard";
 
 export function LoginForm() {
@@ -10,9 +11,13 @@ export function LoginForm() {
   return (
     <form
       className="mt-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        router.push("/"); // prototype: no real authentication yet
+        const data = new FormData(e.currentTarget);
+        const email = String(data.get("email") ?? "");
+        const password = String(data.get("password") ?? "");
+        await loginUser(email, password);
+        router.push("/");
       }}
     >
       <h2 className="text-[17px]">Login</h2>

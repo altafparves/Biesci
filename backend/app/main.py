@@ -4,10 +4,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 from app.api.v1.auth import router as auth_router
 from app.api.v1.exam_context import router as exam_context_router
+from app.api.v1.export import router as export_router
 from app.api.v1.hub import router as hub_router
 from app.api.v1.insights import router as insights_router
 from app.api.v1.practice_sets import router as practice_sets_router
 from app.api.v1.questions import router as questions_router
+from app.api.v1.search import router as search_router
 from app.api.v1.sources import router as sources_router
 from app.api.v1.users import router as users_router
 from app.api.v1.workspaces import router as workspaces_router
@@ -59,6 +61,8 @@ def create_app() -> FastAPI:
     application.include_router(sources_router, prefix="/api/v1")
     application.include_router(questions_router, prefix="/api/v1")
     application.include_router(practice_sets_router, prefix="/api/v1")
+    application.include_router(search_router, prefix="/api/v1")
+    application.include_router(export_router, prefix="/api/v1")
     application.include_router(hub_router, prefix="/api/v1")
     return application
 

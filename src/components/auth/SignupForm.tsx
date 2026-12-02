@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { registerUser } from "@/lib/api";
 import { fieldClass } from "./AuthCard";
 
 export function SignupForm() {
@@ -14,10 +15,13 @@ export function SignupForm() {
   return (
     <form
       className="mt-6"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (mismatch) return;
-        router.push("/"); // prototype: no account is created yet
+        const data = new FormData(e.currentTarget);
+        const email = String(data.get("email") ?? "");
+        await registerUser(email, password);
+        router.push("/");
       }}
     >
       <h2 className="text-[17px]">Sign up</h2>

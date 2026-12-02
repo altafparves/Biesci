@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { exportWorkspaceZip, updateUserProfile } from "@/lib/api";
 import type { Workspace } from "@/lib/types";
 import { resetWorkspaces, useWorkspaces } from "@/lib/workspaceStore";
 import { createZip } from "@/lib/zip";
@@ -56,14 +57,22 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
     setProfileSaved(false);
   }
 
-  // F12: builds the ZIP in the browser and starts the download.
-  function exportWorkspaces() {
+  // F12: requests portable ZIP from FastAPI and falls back to client-side ZIP when offline.
+  async function exportWorkspaces() {
     const selected = exportTarget === ALL ? workspaces : workspaces.filter((w) => w.id === exportTarget);
-    const zip = createZip([
-      { name: "README.md", content: README },
-      ...selected.map((w) => ({ name: `workspaces/${slug(w.name)}.json`, content: JSON.stringify(w, null, 2) })),
-    ]);
-    const url = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+    const remoteBlob = await exportWorkspaceZip(exportTarget);
+    const blob =
+      remoteBlob ??
+      new Blob(
+        [
+          createZip([
+            { name: "README.md", content: README },
+            ...selected.map((w) => ({ name: `workspaces/${slug(w.name)}.json`, content: JSON.stringify(w, null, 2) })),
+          ]),
+        ],
+        { type: "application/zip" },
+      );
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = exportTarget === ALL ? "biesci-export.zip" : `biesci-${slug(selected[0]?.name ?? "workspace")}.zip`;
@@ -85,8 +94,9 @@ export function SettingsView({ initialWorkspaces }: { initialWorkspaces: Workspa
         <h2 className="text-[22px]">Profile</h2>
         <form
           className="mt-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
+            await updateUserProfile(profile);
             setProfileSaved(true);
           }}
         >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ratePracticeItem } from "@/lib/api";
 import type { PracticeQuestion, SelfReportRating } from "@/lib/types";
 
 const VISIBLE_BY_DEFAULT = 4;
@@ -144,7 +145,13 @@ function QuestionBody({
   );
 }
 
-export function PracticeSet({ questions }: { questions: PracticeQuestion[] }) {
+export function PracticeSet({
+  questions,
+  workspaceId,
+}: {
+  questions: PracticeQuestion[];
+  workspaceId?: string;
+}) {
   const [ratings, setRatings] = useState<Record<string, SelfReportRating>>(() =>
     Object.fromEntries(questions.map((q) => [q.id, q.rating])),
   );
@@ -200,7 +207,12 @@ export function PracticeSet({ questions }: { questions: PracticeQuestion[] }) {
                   rating={rating}
                   onSelectChoice={(choiceId) => setChoices((current) => ({ ...current, [q.id]: choiceId }))}
                   onReveal={() => setRevealed((current) => new Set(current).add(q.id))}
-                  onRate={(next) => setRatings((current) => ({ ...current, [q.id]: next }))}
+                  onRate={(next) => {
+                    setRatings((current) => ({ ...current, [q.id]: next }));
+                    if (workspaceId) {
+                      void ratePracticeItem(workspaceId, q.id, next);
+                    }
+                  }}
                 />
               )}
             </li>
