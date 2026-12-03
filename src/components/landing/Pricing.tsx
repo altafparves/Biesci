@@ -14,7 +14,7 @@ const ctaVariant: Record<PlanId, "outline" | "primary-yellow" | "dark"> = {
 export async function Pricing() {
   const plans = await getPlans();
   return (
-    <section id="pricing" className="mx-auto max-w-[1440px] px-6 py-12 lg:px-12 lg:py-24">
+    <section id="pricing" className="mx-auto max-w-[1440px] px-6 py-8 lg:px-12 lg:py-16">
       <Hairline />
       <SectionHeader
         eyebrow="Pricing"
@@ -24,7 +24,7 @@ export async function Pricing() {
             <br className="hidden md:block" /> your exam week.
           </>
         }
-        className="mt-8 lg:mt-16"
+        className="mt-6 lg:mt-10"
       />
       <PlanGrid
         plans={plans}

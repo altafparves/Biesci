@@ -47,6 +47,7 @@ export function PlanGrid({
     <ul className="mx-auto mt-8 grid max-w-xl gap-6 lg:mt-16 lg:max-w-none lg:grid-cols-3">
       {plans.map((plan) => (
         <li
+          data-reveal={plan.popular ? "out" : "in"}
           key={plan.id}
           className={`flex flex-col items-start gap-6 rounded-[22px] bg-surface p-6 md:p-8 ${
             plan.popular ? "border-2 border-brand shadow-xl shadow-brand/15" : "border border-line"

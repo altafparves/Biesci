@@ -22,7 +22,7 @@ const POINTS = [
 
 export function Different() {
   return (
-    <section className="mx-auto max-w-[1440px] px-6 py-12 lg:px-12 lg:py-24">
+    <section className="mx-auto max-w-[1440px] px-6 py-8 lg:px-12 lg:py-16">
       <Hairline />
       <SectionHeader
         eyebrow="Why Biesci is different"
@@ -32,11 +32,11 @@ export function Different() {
             <br /> not for everything.
           </>
         }
-        className="mt-8 lg:mt-16"
+        className="mt-6 lg:mt-10"
       />
       <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:mt-16 lg:grid-cols-4 lg:gap-6">
         {POINTS.map((point, i) => (
-          <li key={point.title} className="flex flex-col gap-4 rounded-[22px] bg-subtle p-6">
+          <li key={point.title} data-reveal={i % 2 ? "out" : "in"} className="flex flex-col gap-4 rounded-[22px] bg-subtle p-6">
             <span className="text-sm leading-4 text-brand-deep">0{i + 1}</span>
             <h3 className="font-serif text-[32px] leading-9">{point.title}</h3>
             <p className="text-sm leading-5 text-muted">{point.body}</p>

@@ -21,7 +21,7 @@ export function Layers() {
   return (
     <section ref={sectionRef} id="how-it-works" className="bg-night text-surface">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-8 px-6 py-16 lg:flex-row lg:items-center lg:gap-16 lg:px-12 lg:py-28">
-        <div className="flex flex-1 flex-col items-start gap-6 lg:max-w-[560px] lg:gap-8">
+        <div data-reveal="in" className="flex flex-1 flex-col items-start gap-6 lg:max-w-[560px] lg:gap-8">
           <p className="text-[11px] leading-[14px] text-surface/60">HOW IT WORKS</p>
           <h2 className="font-serif text-[44px] leading-[48px] tracking-[-0.015em] lg:text-[64px] lg:leading-[64px]">
             Four layers between your folder and your exam.
@@ -50,7 +50,7 @@ export function Layers() {
           </Button>
         </div>
 
-        <div className="mx-auto w-full max-w-[324px] lg:max-w-[720px] lg:flex-1">
+        <div data-reveal="out" className="mx-auto w-full max-w-[324px] lg:max-w-[720px] lg:flex-1">
           <LayersIllustration activeIndex={activeIndex} onHover={setHoverIndex} nodeRef={nodeRef} spineRef={spineRef} />
         </div>
       </div>
