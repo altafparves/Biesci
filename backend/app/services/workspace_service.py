@@ -317,6 +317,7 @@ def create_workspace_service(
         last_activity_label="Just now",
     )
     session.add(ws_model)
+    session.flush()
     session.add(
         ExamContextModel(
             workspace_id=ws_id,
