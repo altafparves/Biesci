@@ -1,0 +1,98 @@
+from typing import Any, Optional
+from fastapi import APIRouter, Depends, File, UploadFile, status
+from app.api.deps import require_workspace_access
+from sqlmodel import Session
+from app.infrastructure.db.session import get_session
+from app.schemas.domain import CamelModel, ExamFile
+from app.services.ingestion_service import (
+    delete_source_service,
+    get_source_status_service,
+    ingest_source_batch_service,
+    list_sources_service,
+    retry_source_service,
+    update_source_metadata_service,
+)
+
+router = APIRouter(
+    prefix="/workspaces/{workspace_id}/sources",
+    tags=["sources"],
+    dependencies=[Depends(require_workspace_access)],
+)
+
+
+class UpdateSourceMetadataRequest(CamelModel):
+    name: Optional[str] = None
+    year: Optional[int] = None
+    exam_type: Optional[str] = None
+    lecturer: Optional[str] = None
+    meta: Optional[str] = None
+
+
+@router.post("", status_code=status.HTTP_202_ACCEPTED)
+async def upload_sources(
+    workspace_id: str,
+    files: list[UploadFile] = File(...),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    file_payloads: list[tuple[str, str, bytes]] = []
+    for upload in files:
+        content = await upload.read()
+        file_payloads.append(
+            (upload.filename or "exam.pdf", upload.content_type or "application/octet-stream", content)
+        )
+    return await ingest_source_batch_service(
+        session,
+        workspace_id=workspace_id,
+        files=file_payloads,
+    )
+
+
+@router.get("")
+def list_sources(
+    workspace_id: str,
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    return list_sources_service(session, workspace_id)
+
+
+@router.get("/{source_id}/status")
+def get_source_status(
+    workspace_id: str,
+    source_id: str,
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    return get_source_status_service(session, workspace_id, source_id)
+
+
+@router.patch("/{source_id}", response_model=ExamFile)
+def update_source_metadata(
+    workspace_id: str,
+    source_id: str,
+    body: UpdateSourceMetadataRequest,
+    session: Session = Depends(get_session),
+) -> ExamFile:
+    return update_source_metadata_service(
+        session,
+        workspace_id,
+        source_id,
+        body.model_dump(by_alias=True, exclude_none=True),
+    )
+
+
+@router.delete("/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_source(
+    workspace_id: str,
+    source_id: str,
+    session: Session = Depends(get_session),
+) -> None:
+    delete_source_service(session, workspace_id, source_id)
+
+
+@router.post("/{source_id}/retry", response_model=ExamFile)
+async def retry_source(
+    workspace_id: str,
+    source_id: str,
+    session: Session = Depends(get_session),
+) -> ExamFile:
+    return await retry_source_service(session, workspace_id, source_id)
+

@@ -1,0 +1,41 @@
+from fastapi import APIRouter, Depends, status
+from sqlmodel import Session
+from app.infrastructure.db.models import UserModel
+from app.infrastructure.db.session import get_session
+from app.schemas.auth import UpdateUserProfileRequest, UserProfile
+from app.services.auth_service import (
+    delete_user_account_service,
+    get_current_user,
+    get_optional_user,
+    update_user_profile_service,
+)
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("/me", response_model=UserProfile)
+def get_my_profile(user: UserModel = Depends(get_optional_user)) -> UserProfile:
+    return UserProfile(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        institution=user.institution,
+        created_at=user.created_at,
+    )
+
+
+@router.patch("/me", response_model=UserProfile)
+def update_my_profile(
+    body: UpdateUserProfileRequest,
+    user: UserModel = Depends(get_optional_user),
+    session: Session = Depends(get_session),
+) -> UserProfile:
+    return update_user_profile_service(session, user, body)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    user: UserModel = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> None:
+    delete_user_account_service(session, user)

@@ -1,0 +1,48 @@
+"""Pydantic v2 camelCase schemas matching src/lib/types.ts."""
+
+from app.schemas.domain import (
+    CamelModel,
+    CreateWorkspaceRequest,
+    ExamContext,
+    ExamFile,
+    ExtractedQuestion,
+    FileStatus,
+    LecturerDossier,
+    PracticeChoice,
+    PracticeQuestion,
+    PracticeTable,
+    PredictedQuestion,
+    QuestionTag,
+    QuestionTags,
+    QuestionTypeBreakdown,
+    SearchResult,
+    SelfReportRating,
+    TopicRow,
+    TopicSlice,
+    UpdateWorkspaceRequest,
+    Workspace,
+)
+
+__all__ = [
+    "CamelModel",
+    "CreateWorkspaceRequest",
+    "ExamContext",
+    "ExamFile",
+    "ExtractedQuestion",
+    "FileStatus",
+    "LecturerDossier",
+    "PracticeChoice",
+    "PracticeQuestion",
+    "PracticeTable",
+    "PredictedQuestion",
+    "QuestionTag",
+    "QuestionTags",
+    "QuestionTypeBreakdown",
+    "SearchResult",
+    "SelfReportRating",
+    "TopicRow",
+    "TopicSlice",
+    "UpdateWorkspaceRequest",
+    "Workspace",
+]
+

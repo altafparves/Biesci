@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { errorMessage, ratePracticeItem } from "@/lib/api";
 import type { PracticeQuestion, SelfReportRating } from "@/lib/types";
 
 const VISIBLE_BY_DEFAULT = 4;
@@ -144,7 +145,13 @@ function QuestionBody({
   );
 }
 
-export function PracticeSet({ questions }: { questions: PracticeQuestion[] }) {
+export function PracticeSet({
+  questions,
+  workspaceId,
+}: {
+  questions: PracticeQuestion[];
+  workspaceId?: string;
+}) {
   const [ratings, setRatings] = useState<Record<string, SelfReportRating>>(() =>
     Object.fromEntries(questions.map((q) => [q.id, q.rating])),
   );
@@ -152,6 +159,7 @@ export function PracticeSet({ questions }: { questions: PracticeQuestion[] }) {
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [showAll, setShowAll] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (questions.length === 0) return null;
 
@@ -169,6 +177,12 @@ export function PracticeSet({ questions }: { questions: PracticeQuestion[] }) {
         </div>
         <span className="rounded-full bg-bg px-3 py-1 text-[11px] text-muted">Generated today</span>
       </div>
+
+      {error && (
+        <p role="alert" className="mt-3 text-[13px] text-[#b3392f]">
+          {error}
+        </p>
+      )}
 
       <ul className="mt-5 space-y-3">
         {visible.map((q) => {
@@ -200,7 +214,15 @@ export function PracticeSet({ questions }: { questions: PracticeQuestion[] }) {
                   rating={rating}
                   onSelectChoice={(choiceId) => setChoices((current) => ({ ...current, [q.id]: choiceId }))}
                   onReveal={() => setRevealed((current) => new Set(current).add(q.id))}
-                  onRate={(next) => setRatings((current) => ({ ...current, [q.id]: next }))}
+                  onRate={(next) => {
+                    setRatings((current) => ({ ...current, [q.id]: next }));
+                    if (workspaceId) {
+                      ratePracticeItem(workspaceId, q.id, next).catch((cause) =>
+                        setError(`Your rating was not saved. ${errorMessage(cause)}`),
+                      );
+                      setError(null);
+                    }
+                  }}
                 />
               )}
             </li>

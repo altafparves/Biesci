@@ -27,6 +27,10 @@ venv/
 backend/.venv/
 backend/venv/
 .pytest_cache/
+*.db
+*.db-shm
+*.db-wal
+backend/.storage/
 
 # .NET / C# (if Option C is chosen in backend/)
 [Bb]in/

@@ -1,6 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
+import {
+  confirmQuestionTags,
+  errorMessage,
+  saveExamContext,
+  updateQuestionTags,
+  uploadSourceFiles,
+} from "@/lib/api";
 import type { ExamContext, ExamFile, ExtractedQuestion, Workspace } from "@/lib/types";
 
 const statusStyle: Record<ExamFile["status"], string> = {
@@ -158,7 +165,14 @@ function FileRow({
   );
 }
 
-export function SourcesPanel({ ws }: { ws: Workspace }) {
+export function SourcesPanel({
+  ws,
+  onRefresh,
+}: {
+  ws: Workspace;
+  onRefresh: () => Promise<void>;
+}) {
+  const [synced, setSynced] = useState(ws);
   const [files, setFiles] = useState<ExamFile[]>(ws.files);
   const [open, setOpen] = useState<number | null>(ws.years[ws.years.length - 1] ?? null);
   const [showOlder, setShowOlder] = useState(false);
@@ -166,8 +180,17 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
   const [dragging, setDragging] = useState(false);
   const [context, setContext] = useState<ExamContext>(ws.context);
   const [dirty, setDirty] = useState(false);
+  const [uploading, setUploading] = useState<{ id: number; name: string }[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const uploadCount = useRef(0); // gives each uploaded file a unique id
+  const uploadCount = useRef(0); // gives each pending upload a unique id
+
+  // Follow the workspace after a refresh, without overwriting context the user is still editing.
+  if (synced !== ws) {
+    setSynced(ws);
+    setFiles(ws.files);
+    if (!dirty) setContext(ws.context);
+  }
 
   const years = [...new Set([...ws.years, ...files.map((f) => f.year)])].sort((a, b) => b - a);
   const recentYears = years.slice(0, RECENT_YEARS);
@@ -178,21 +201,21 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
   const needsReview = files.filter((f) => f.status === "needs_review").length;
   const failed = files.filter((f) => f.status === "failed").length;
 
-  function addFiles(list: FileList | null) {
+  async function addFiles(list: FileList | null) {
     const accepted = Array.from(list ?? []).filter((f) => isAccepted(f.name));
     if (accepted.length === 0) return;
-    const year = open ?? years[0] ?? new Date().getFullYear();
-    setFiles((current) => [
-      ...current,
-      ...accepted.map((f) => ({
-        id: `upload-${(uploadCount.current += 1)}`,
-        name: f.name,
-        year,
-        meta: `${context.examType} · Uploaded just now`,
-        status: "done" as const,
-      })),
-    ]);
-    setOpen(year);
+    const pending = accepted.map((f) => ({ id: (uploadCount.current += 1), name: f.name }));
+    setUploading((current) => [...current, ...pending]);
+    setError(null);
+    try {
+      const result = await uploadSourceFiles(ws.id, accepted);
+      if (result.files.length > 0) setOpen(Math.max(...result.files.map((f) => f.year)));
+      await onRefresh();
+    } catch (cause) {
+      setError(`Upload failed. ${errorMessage(cause)}`);
+    } finally {
+      setUploading((current) => current.filter((item) => !pending.includes(item)));
+    }
   }
 
   // Updates one extracted question; the file turns "done" once no question still needs review.
@@ -207,18 +230,45 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
     );
   }
 
-  const confirmQuestion = (fileId: string, questionId: string) =>
+  // The change shows at once; the refresh afterwards restores the server's version if saving failed.
+  async function persist(save: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await save();
+      await onRefresh();
+    } catch (cause) {
+      setError(`Your change was not saved. ${errorMessage(cause)}`);
+      setFiles(ws.files);
+    }
+  }
+
+  const confirmQuestion = (fileId: string, questionId: string) => {
     updateQuestion(fileId, questionId, (q) => ({
       ...q,
       confirmed: true,
       tags: { ...q.tags, topic: { ...q.tags.topic, lowConfidence: false } },
     }));
+    void persist(() => confirmQuestionTags(ws.id, questionId));
+  };
 
-  const editTopic = (fileId: string, questionId: string, value: string) =>
+  const editTopic = (fileId: string, questionId: string, value: string) => {
     updateQuestion(fileId, questionId, (q) => ({
       ...q,
       tags: { ...q.tags, topic: { ...q.tags.topic, value, confidence: 100, lowConfidence: false } },
     }));
+    void persist(() => updateQuestionTags(ws.id, questionId, { topic: value }));
+  };
+
+  async function saveContext() {
+    setError(null);
+    try {
+      setContext(await saveExamContext(ws.id, context));
+      setDirty(false);
+      await onRefresh();
+    } catch (cause) {
+      setError(`Exam context: ${errorMessage(cause)}`);
+    }
+  }
 
   function changeContext<K extends keyof ExamContext>(key: K, value: ExamContext[K]) {
     setContext((current) => ({ ...current, [key]: value }));
@@ -336,8 +386,24 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
         </>
       )}
 
+      {error && (
+        <p role="alert" className="mt-3 rounded-xl bg-danger-bg px-3 py-2 text-[13px] text-[#b3392f]">
+          {error}
+        </p>
+      )}
+      {uploading.length > 0 && (
+        <ul aria-live="polite" className="mt-3 space-y-2">
+          {uploading.map((item) => (
+            <li key={item.id} className="flex items-center gap-3 rounded-xl bg-bg p-3 text-[13px]">
+              <span className="min-w-0 flex-1 truncate">{item.name}</span>
+              <Pill className="animate-pulse bg-surface text-brand">Uploading and reading</Pill>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="mt-4 space-y-2">
-        {files.length === 0 && <p className="text-[13px] text-muted">No papers yet. Add some to get started.</p>}
+        {files.length === 0 && uploading.length === 0 && <p className="text-[13px] text-muted">No papers yet. Add some to get started.</p>}
         {recentYears.map(renderYear)}
         {olderYears.length > 0 && (
           <>
@@ -359,7 +425,7 @@ export function SourcesPanel({ ws }: { ws: Workspace }) {
         className="mt-6 rounded-2xl bg-bg p-4"
         onSubmit={(e) => {
           e.preventDefault();
-          setDirty(false);
+          void saveContext();
         }}
       >
         <div className="flex items-center justify-between">

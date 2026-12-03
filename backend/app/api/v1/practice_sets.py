@@ -1,0 +1,109 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from app.api.deps import require_workspace_access
+from sqlmodel import Session
+from app.infrastructure.db.models import WorkspaceModel
+from app.infrastructure.db.session import get_session
+from app.schemas.practice import (
+    GeneratePracticeSetRequest,
+    PracticeAnswerResponse,
+    PracticeSetResponse,
+    UpdatePracticeRatingRequest,
+    UpdatePracticeRatingResponse,
+)
+from app.services.practice_service import (
+    generate_practice_set_service,
+    get_practice_item_answer_service,
+    get_practice_set_service,
+    list_practice_sets_service,
+    update_practice_item_rating_service,
+)
+
+router = APIRouter(
+    prefix="/workspaces/{workspace_id}/practice-sets",
+    tags=["practice-sets"],
+    dependencies=[Depends(require_workspace_access)],
+)
+
+
+def _require_workspace(session: Session, workspace_id: str) -> WorkspaceModel:
+    ws = session.get(WorkspaceModel, workspace_id)
+    if ws is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Workspace '{workspace_id}' not found",
+        )
+    return ws
+
+
+@router.post("", response_model=PracticeSetResponse, status_code=status.HTTP_201_CREATED)
+async def create_practice_set(
+    workspace_id: str,
+    body: GeneratePracticeSetRequest,
+    session: Session = Depends(get_session),
+) -> PracticeSetResponse:
+    _require_workspace(session, workspace_id)
+    result = await generate_practice_set_service(session, workspace_id, body)
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Workspace '{workspace_id}' not found",
+        )
+    return result
+
+
+@router.get("", response_model=list[PracticeSetResponse])
+def list_practice_sets(
+    workspace_id: str,
+    session: Session = Depends(get_session),
+) -> list[PracticeSetResponse]:
+    _require_workspace(session, workspace_id)
+    return list_practice_sets_service(session, workspace_id)
+
+
+@router.get("/items/{item_id}/answer", response_model=PracticeAnswerResponse)
+def get_practice_item_answer(
+    workspace_id: str,
+    item_id: str,
+    session: Session = Depends(get_session),
+) -> PracticeAnswerResponse:
+    _require_workspace(session, workspace_id)
+    ans = get_practice_item_answer_service(session, workspace_id, item_id)
+    if ans is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Practice item '{item_id}' not found in workspace '{workspace_id}'",
+        )
+    return ans
+
+
+@router.put("/items/{item_id}/rating", response_model=UpdatePracticeRatingResponse)
+def update_practice_item_rating(
+    workspace_id: str,
+    item_id: str,
+    body: UpdatePracticeRatingRequest,
+    session: Session = Depends(get_session),
+) -> UpdatePracticeRatingResponse:
+    _require_workspace(session, workspace_id)
+    res = update_practice_item_rating_service(session, workspace_id, item_id, body.rating)
+    if res is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Practice item '{item_id}' not found in workspace '{workspace_id}'",
+        )
+    return res
+
+
+@router.get("/{practice_set_id}", response_model=PracticeSetResponse)
+def get_practice_set(
+    workspace_id: str,
+    practice_set_id: str,
+    session: Session = Depends(get_session),
+) -> PracticeSetResponse:
+    _require_workspace(session, workspace_id)
+    ps = get_practice_set_service(session, workspace_id, practice_set_id)
+    if ps is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Practice set '{practice_set_id}' not found in workspace '{workspace_id}'",
+        )
+    return ps
