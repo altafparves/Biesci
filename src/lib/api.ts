@@ -23,11 +23,21 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const AI_TIMEOUT_MS = 120_000;
 const UPLOAD_TIMEOUT_MS = 300_000;
 
+// The plan does not allow the action (HTTP 402 with code "upgrade_required").
+export interface UpgradeInfo {
+  feature: string;
+  requiredPlan: string;
+  message: string;
+}
+
+export const UPGRADE_EVENT = "biesci:upgrade-required";
+
 // The server answered with an error status.
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly upgrade?: UpgradeInfo,
   ) {
     super(message);
     this.name = "ApiError";
@@ -51,14 +61,26 @@ export function errorMessage(error: unknown): string {
 
 async function readError(res: Response): Promise<ApiError> {
   let message = `Request failed (${res.status}).`;
+  let upgrade: UpgradeInfo | undefined;
   try {
     const body: { detail?: unknown } = await res.json();
+    const detail = body.detail as Partial<UpgradeInfo> & { code?: string };
     if (typeof body.detail === "string") message = body.detail;
-    else if (res.status === 422) message = "Please check the values you entered.";
+    else if (detail && typeof detail === "object" && detail.code === "upgrade_required") {
+      upgrade = {
+        feature: String(detail.feature ?? ""),
+        requiredPlan: String(detail.requiredPlan ?? ""),
+        message: String(detail.message ?? "Upgrade your plan to use this feature."),
+      };
+      message = upgrade.message;
+    } else if (res.status === 422) message = "Please check the values you entered.";
   } catch {
     // The body was not JSON; keep the generic message.
   }
-  return new ApiError(res.status, message);
+  if (upgrade && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<UpgradeInfo>(UPGRADE_EVENT, { detail: upgrade }));
+  }
+  return new ApiError(res.status, message, upgrade);
 }
 
 interface AuthTokens {
@@ -340,9 +362,15 @@ interface ProfileResponse {
   fullName: string;
   email: string;
   institution: string;
+  plan?: string;
 }
 
-const toProfile = (p: ProfileResponse): UserProfile => ({ name: p.fullName, email: p.email, program: p.institution });
+const toProfile = (p: ProfileResponse): UserProfile => ({
+  name: p.fullName,
+  email: p.email,
+  program: p.institution,
+  plan: p.plan ?? "free",
+});
 
 export async function getCurrentUser(): Promise<UserProfile> {
   return toProfile(await apiFetch<ProfileResponse>("/users/me"));

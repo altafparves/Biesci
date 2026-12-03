@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.api.deps import require_workspace_access
 from sqlmodel import Session
-from app.infrastructure.db.models import WorkspaceModel
+from app.infrastructure.db.models import UserModel, WorkspaceModel
+from app.services.auth_service import get_optional_user
+from app.services.plans import check_practice_generate, record_practice_generated
 from app.infrastructure.db.session import get_session
 from app.schemas.practice import (
     GeneratePracticeSetRequest,
@@ -39,15 +41,18 @@ def _require_workspace(session: Session, workspace_id: str) -> WorkspaceModel:
 async def create_practice_set(
     workspace_id: str,
     body: GeneratePracticeSetRequest,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> PracticeSetResponse:
     _require_workspace(session, workspace_id)
+    check_practice_generate(user)
     result = await generate_practice_set_service(session, workspace_id, body)
     if result is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Workspace '{workspace_id}' not found",
         )
+    record_practice_generated(session, user)
     return result
 
 

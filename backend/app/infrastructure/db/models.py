@@ -17,6 +17,9 @@ class UserModel(SQLModel, table=True):
     password_hash: str = Field(default="")
     full_name: str = Field(default="Student")
     institution: str = Field(default="DTETI UGM")
+    plan: str = Field(default="free")
+    practice_month: str = Field(default="")
+    practice_used: int = Field(default=0)
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -28,6 +31,7 @@ class WorkspaceModel(SQLModel, table=True):
     name: str
     question_count_override: Optional[int] = Field(default=None)
     prediction_total: Optional[int] = Field(default=None)
+    prediction_runs: int = Field(default=0)
     last_activity_at: datetime = Field(default_factory=utc_now, index=True)
     last_activity_label: str = Field(default="Just now")
     created_at: datetime = Field(default_factory=utc_now)

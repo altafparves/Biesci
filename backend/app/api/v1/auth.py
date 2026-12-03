@@ -66,5 +66,6 @@ def get_me(user: UserModel = Depends(get_current_user)) -> UserProfile:
         email=user.email,
         full_name=user.full_name,
         institution=user.institution,
+        plan=user.plan,
         created_at=user.created_at,
     )
