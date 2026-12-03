@@ -38,12 +38,12 @@ const COLUMNS: { title: string; items: { label: string; href?: string }[] }[] = 
 
 export function Footer() {
   return (
-    <footer className="bg-subtle">
-      <div className="mx-auto max-w-[1440px] px-6 py-12 lg:px-12 lg:py-16">
+    <footer className="relative z-10 text-surface">
+      <div className="mx-auto max-w-[1440px] px-6 pb-8 pt-10 lg:px-12 lg:pb-10 lg:pt-14">
         <div className="flex flex-col gap-8 lg:flex-row lg:gap-16">
           <div className="flex flex-1 flex-col items-start gap-4">
             <LandingLogo />
-            <p className="text-sm leading-5 text-muted">
+            <p className="text-sm leading-5 text-surface/80">
               Turn scattered past exams into a question bank, a topic map and a plan.
             </p>
           </div>
@@ -51,17 +51,17 @@ export function Footer() {
             {COLUMNS.map((column) => (
               <div key={column.title}>
                 <h2 className="text-sm leading-4">{column.title}</h2>
-                <ul className="mt-3 flex flex-col gap-3 text-sm leading-5 text-muted">
+                <ul className="mt-3 flex flex-col gap-3 text-sm leading-5 text-surface/80">
                   {column.items.map(({ label, href }) => (
                     <li key={label}>
                       {!href ? (
                         label
                       ) : href.startsWith("#") ? (
-                        <a href={href} className="hover:text-ink">
+                        <a href={href} className="hover:text-surface hover:underline">
                           {label}
                         </a>
                       ) : (
-                        <Link href={href} className="hover:text-ink">
+                        <Link href={href} className="hover:text-surface hover:underline">
                           {label}
                         </Link>
                       )}
@@ -72,7 +72,7 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <div className="mt-8 flex flex-col gap-2 border-t border-line pt-8 text-[11px] leading-[14px] text-muted lg:mt-12 lg:flex-row lg:justify-between lg:pt-12">
+        <div className="mt-6 flex flex-col gap-2 border-t border-surface/20 pt-6 text-[11px] leading-[14px] text-surface/70 lg:mt-8 lg:flex-row lg:justify-between lg:pt-8">
           <p>© 2026 Biesci. Built by Group Hallow, DTETI UGM.</p>
           <p>Made for students, by students.</p>
         </div>
