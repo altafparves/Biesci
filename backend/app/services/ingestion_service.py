@@ -227,6 +227,7 @@ async def _process_single_source(
             confirmed=not needs_review,
         )
         session.add(q_model)
+        session.flush()
 
         for key, t_obj in (
             ("course", tag_set.course),

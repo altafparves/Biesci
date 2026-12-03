@@ -200,6 +200,7 @@ async def generate_practice_set_service(
         created_at=now,
     )
     session.add(ps)
+    session.flush()
 
     persisted_items: list[PracticeItemModel] = []
     for idx, draft in enumerate(drafts, start=1):
