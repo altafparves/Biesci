@@ -206,3 +206,51 @@ jobs:
           echo "### Vercel Production Deployment" >> "$GITHUB_STEP_SUMMARY"
           echo "- **URL:** $URL" >> "$GITHUB_STEP_SUMMARY"
 
+  deploy-backend-production:
+    name: Deploy Backend (Tencent Lighthouse)
+    needs: [backend-ci]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://biesci-be.duckdns.org/api/v1/health
+    steps:
+      - name: Verify VPS secrets are configured
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Missing one or more required GitHub Secrets: VPS_HOST, VPS_USER, VPS_SSH_KEY"
+            exit 1
+          fi
+
+      - name: Deploy backend via SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" \
+            "cd /home/ubuntu/biesci && git fetch origin main && git checkout main && git reset --hard origin/main && docker compose -f docker-compose.prod.yml up -d --build"
+          rm -f ~/.ssh/deploy_key
+
+      - name: Verify backend health endpoint
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS https://biesci-be.duckdns.org/api/v1/health; then
+              echo ""
+              echo "Backend health check passed."
+              exit 0
+            fi
+            echo "Waiting for backend to come up ($i/10)..."
+            sleep 3
+          done
+          echo "::error::Backend health check failed after 10 attempts."
+          exit 1
+
