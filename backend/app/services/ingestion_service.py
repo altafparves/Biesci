@@ -17,6 +17,7 @@ from app.infrastructure.db.models import (
     TopicStatModel,
     WorkspaceModel,
 )
+from app.infrastructure.db.session import get_engine
 from app.infrastructure.storage.supabase_storage import get_file_storage
 from app.schemas.domain import ExamFile
 from app.services.workspace_service import hydrate_question_dto
@@ -24,7 +25,29 @@ from app.worker.hub import processing_hub
 from app.worker.queue import job_queue
 
 ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png", ".heic"}
-YEAR_RE = re.compile(r"(20[12]\d)")
+YEAR_RE = re.compile(r"(?<!\d)(20[0-3]\d)(?!\d)")
+# 2017:2018:2019, 2021/2022, 2020-2021, 2021_2022 and similar runs of years.
+YEAR_RANGE_RE = re.compile(r"(?<!\d)20[0-3]\d(?:\s*[:/\\_\-,&]\s*(?:20)?\d{2}(?!\d))+")
+
+
+def infer_year(filename: str) -> Optional[int]:
+    """Latest year named in the file name. For a range such as 2021/2022 or 2017:2018:2019 that is its end."""
+    stem = filename
+    years: list[int] = []
+    for run in YEAR_RANGE_RE.finditer(stem):
+        parts = re.split(r"[^0-9]+", run.group(0).strip())
+        first = int(parts[0])
+        for part in parts:
+            if not part:
+                continue
+            value = int(part)
+            if value < 100:  # short form, e.g. 2021/22
+                value = first // 100 * 100 + value
+            years.append(value)
+    if not years:
+        years = [int(m.group(1)) for m in YEAR_RE.finditer(stem)]
+    plausible = [y for y in years if 2000 <= y <= 2039]
+    return max(plausible) if plausible else None
 EXAM_TYPE_RE = re.compile(r"\b(final|midterm|quiz|uts|uas)\b", re.IGNORECASE)
 
 
@@ -42,8 +65,7 @@ def infer_file_metadata(
     filename: str,
     default_lecturer: str = "Dr. Lecturer A",
 ) -> tuple[int, str, str, str]:
-    year_match = YEAR_RE.search(filename)
-    year = int(year_match.group(1)) if year_match else datetime.now(timezone.utc).year
+    year = infer_year(filename) or datetime.now(timezone.utc).year
 
     et_match = EXAM_TYPE_RE.search(filename)
     raw_et = et_match.group(1).lower() if et_match else "final"
@@ -329,66 +351,122 @@ async def ingest_source_batch_service(
 
     storage = get_file_storage()
     created_dtos: list[ExamFile] = []
-    succeeded = 0
-    failed = 0
+    pending: list[tuple[str, str, bytes]] = []  # (source id, extension, bytes)
 
-    async def _batch_work(_job_id: str) -> dict[str, Any]:
-        nonlocal succeeded, failed
-        for fname, ext, content_type, data in validated:
-            sid = f"src-{uuid.uuid4().hex[:8]}"
-            year, exam_type, lecturer, meta = infer_file_metadata(fname, default_lecturer)
-            safe_name = Path(fname.replace("\\", "/")).name
-            storage_path = f"{workspace_id}/{year}/{sid}_{safe_name}"
-            storage.save_file(storage_path=storage_path, data=data, content_type=content_type)
+    # Save every file and register it as "processing", then return. OCR and tagging continue in
+    # the background so the request is as fast as the upload itself.
+    for fname, ext, content_type, data in validated:
+        sid = f"src-{uuid.uuid4().hex[:8]}"
+        year, exam_type, lecturer, meta = infer_file_metadata(fname, default_lecturer)
+        safe_name = Path(fname.replace("\\", "/")).name
+        storage_path = f"{workspace_id}/{year}/{sid}_{safe_name}"
+        storage.save_file(storage_path=storage_path, data=data, content_type=content_type)
+        sm = SourceFileModel(
+            id=sid,
+            workspace_id=workspace_id,
+            name=fname,
+            mime_type=content_type,
+            storage_path=storage_path,
+            year=year,
+            exam_type=exam_type,
+            lecturer=lecturer,
+            meta=meta,
+            status="processing",
+        )
+        session.add(sm)
+        session.flush()  # parent rows first, for PostgreSQL foreign keys
+        pending.append((sid, ext, data))
+    session.commit()
+    for sid, _ext, _data in pending:
+        sm = session.get(SourceFileModel, sid)
+        if sm is not None:
+            created_dtos.append(_to_exam_file_dto(session, sm))
 
-            sm = SourceFileModel(
-                id=sid,
-                workspace_id=workspace_id,
-                name=fname,
-                mime_type=content_type,
-                storage_path=storage_path,
-                year=year,
-                exam_type=exam_type,
-                lecturer=lecturer,
-                meta=meta,
-                status="done",
-            )
-            session.add(sm)
-            session.commit()
-            session.refresh(sm)
-
-            processed = await _process_single_source(
-                session,
-                workspace=workspace,
-                source_model=sm,
-                file_bytes=data,
-                ext=ext,
-                known_topics=known_topics,
-            )
-            if processed.status == "failed":
-                failed += 1
-            else:
-                succeeded += 1
-            created_dtos.append(_to_exam_file_dto(session, processed))
-        return {
-            "uploadedCount": len(validated),
-            "succeededCount": succeeded,
-            "failedCount": failed,
-        }
-
-    job = await job_queue.run_job(
+    job = job_queue.create_job(
         workspace_id=workspace_id,
         job_type="source_ingestion",
-        work=_batch_work,
+        initial_payload={"uploadedCount": len(pending)},
     )
+
+    async def run_in_background() -> None:
+        await process_pending_sources(
+            workspace_id=workspace_id,
+            job_id=job.id,
+            pending=pending,
+            known_topics=known_topics,
+        )
 
     return {
         "jobId": job.id,
-        "uploadedCount": len(validated),
-        "succeededCount": succeeded,
-        "failedCount": failed,
+        "uploadedCount": len(pending),
+        "processingCount": len(pending),
+        "succeededCount": 0,
+        "failedCount": 0,
         "files": [dto.model_dump(by_alias=True) for dto in created_dtos],
+        "_work": run_in_background,
     }
+
+
+async def process_pending_sources(
+    *,
+    workspace_id: str,
+    job_id: str,
+    pending: list[tuple[str, str, bytes]],
+    known_topics: list[str],
+) -> None:
+    """Background worker: OCR + tagging per file, with its own DB session. One bad file never stops the rest."""
+    job_queue.update_job(job_id, status="running", progress_pct=5)
+    succeeded = failed = 0
+    total = max(len(pending), 1)
+    try:
+        for index, (sid, ext, data) in enumerate(pending):
+            with Session(get_engine()) as session:
+                workspace = session.get(WorkspaceModel, workspace_id)
+                sm = session.get(SourceFileModel, sid)
+                if workspace is None or sm is None:
+                    continue  # deleted while waiting
+                try:
+                    processed = await _process_single_source(
+                        session,
+                        workspace=workspace,
+                        source_model=sm,
+                        file_bytes=data,
+                        ext=ext,
+                        known_topics=known_topics,
+                    )
+                    status_after = processed.status
+                except Exception:
+                    session.rollback()
+                    sm = session.get(SourceFileModel, sid)
+                    if sm is None:
+                        continue
+                    sm.status = "failed"
+                    sm.error_reason = "Processing failed. Try again."
+                    session.add(sm)
+                    session.commit()
+                    status_after = "failed"
+                    await processing_hub.publish(
+                        "SourceStatusChanged",
+                        workspace_id,
+                        {"sourceId": sid, "status": "failed", "errorReason": sm.error_reason},
+                    )
+            if status_after == "failed":
+                failed += 1
+            else:
+                succeeded += 1
+            job_queue.update_job(job_id, progress_pct=5 + int(95 * (index + 1) / total))
+        job_queue.update_job(
+            job_id,
+            status="completed",
+            progress_pct=100,
+            result_payload={
+                "uploadedCount": len(pending),
+                "succeededCount": succeeded,
+                "failedCount": failed,
+            },
+        )
+    except Exception as exc:
+        job_queue.update_job(job_id, status="failed", error_message=str(exc))
 
 
 def list_sources_service(session: Session, workspace_id: str) -> dict[str, Any]:
@@ -416,6 +494,7 @@ def list_sources_service(session: Session, workspace_id: str) -> dict[str, Any]:
         "files": [d.model_dump(by_alias=True) for d in dtos],
         "summary": {
             "total": len(dtos),
+            "processing": sum(1 for d in dtos if d.status == "processing"),
             "ready": sum(1 for d in dtos if d.status == "done"),
             "needsReview": sum(1 for d in dtos if d.status == "needs_review"),
             "failed": sum(1 for d in dtos if d.status == "failed"),

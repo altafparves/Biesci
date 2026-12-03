@@ -133,5 +133,8 @@ def test_other_requests_can_write_while_ai_calls_run(client, monkeypatch):
 
     monkeypatch.setattr("app.services.ingestion_service.get_ai_adapter", lambda: WritingDuringAi())
     res = _upload(client, "algo")
-    assert res.json()["succeededCount"] == 1, res.json()
+    assert res.status_code == 202
+    from app.worker.queue import job_queue
+
+    assert job_queue.get_job(res.json()["jobId"]).result_payload["succeededCount"] == 1
     assert writes

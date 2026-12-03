@@ -9,7 +9,6 @@ import type { ExamFile, Workspace } from "./types";
 const STORAGE_KEY = "biesci:workspaces:v1";
 const CHANGE_EVENT = "biesci:workspaces-changed";
 const ACCEPTED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".heic"];
-const EXAM_WORDS = /^(final|midterm|quiz|exam|uts|uas)$/i;
 
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -75,12 +74,17 @@ export function isAcceptedFile(name: string) {
   return ACCEPTED_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
+// Words that describe the paper, not the course.
+const NOISE_WORDS = /^(final|midterm|quiz|exam|exams|uts|uas|ets|eas|ujian|soal|paper|papers|scan|past|copy)$/i;
+const DEFAULT_COURSE_NAME = "Untitled";
+
 // US1 AC1: guess the course name from a file name, e.g. "Algorithms_Final_2024.pdf" -> "Algorithms".
+// Exam words, years and year ranges ("2017:2018:2019", "2021/22") are dropped; nothing left -> "Untitled".
 export function courseNameFromFile(fileName: string): string {
   const base = fileName.replace(/\.[^.]+$/, "");
-  const words = base.split(/[_\-\s.]+/).filter(Boolean);
-  const course = words.filter((w) => !EXAM_WORDS.test(w) && !/^\d{2,4}$/.test(w)).join(" ");
-  return course || words.join(" ") || base;
+  const words = base.split(/[\s_\-.:/\\,&()[\]]+/).filter(Boolean);
+  const course = words.filter((w) => !NOISE_WORDS.test(w) && !/^\d+$/.test(w)).join(" ");
+  return course || DEFAULT_COURSE_NAME;
 }
 
 export function createWorkspace(name: string, fileNames: string[]): Workspace {

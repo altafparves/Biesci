@@ -1,21 +1,26 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ApiError,
   confirmQuestionTags,
   errorMessage,
   saveExamContext,
   updateQuestionTags,
   uploadSourceFiles,
 } from "@/lib/api";
+import { takePendingUpload } from "@/lib/pendingUpload";
+import { ProgressBar, SkeletonLine, Spinner } from "./Loading";
 import type { ExamContext, ExamFile, ExtractedQuestion, Workspace } from "@/lib/types";
 
 const statusStyle: Record<ExamFile["status"], string> = {
+  processing: "bg-bg text-brand",
   done: "bg-success-bg text-[#1f7a46]",
   needs_review: "bg-warn-bg text-[#8a6d00]",
   failed: "bg-danger-bg text-[#b3392f]",
 };
 const statusLabel: Record<ExamFile["status"], string> = {
+  processing: "Reading",
   done: "Done",
   needs_review: "Needs review",
   failed: "Failed",
@@ -151,7 +156,10 @@ function FileRow({
             </span>
           )}
         </span>
-        <Pill className={statusStyle[file.status]}>{statusLabel[file.status]}</Pill>
+        <Pill className={`inline-flex items-center gap-1.5 ${statusStyle[file.status]}`}>
+          {file.status === "processing" && <Spinner className="h-3 w-3" />}
+          {statusLabel[file.status]}
+        </Pill>
       </div>
       {pending.map((q) => (
         <TagReviewCard
@@ -168,9 +176,13 @@ function FileRow({
 export function SourcesPanel({
   ws,
   onRefresh,
+  onUploadingChange,
+  locked,
 }: {
   ws: Workspace;
   onRefresh: () => Promise<void>;
+  onUploadingChange: (count: number) => void; // files whose upload request is in flight
+  locked: boolean; // uploading, reading or generating: no new files, no context changes
 }) {
   const [synced, setSynced] = useState(ws);
   const [files, setFiles] = useState<ExamFile[]>(ws.files);
@@ -197,13 +209,36 @@ export function SourcesPanel({
   const olderYears = years.slice(RECENT_YEARS);
   const olderFileCount = files.filter((f) => olderYears.includes(f.year)).length;
 
+  // Every file is in exactly one bucket, so the counts always add up to the total.
+  const processing = files.filter((f) => f.status === "processing").length;
   const ready = files.filter((f) => f.status === "done").length;
   const needsReview = files.filter((f) => f.status === "needs_review").length;
   const failed = files.filter((f) => f.status === "failed").length;
+  const succeeded = ready + needsReview; // a file that needs tag review was still read successfully
+  const uploadingNow = uploading.length > 0;
+  const finishedShare = files.length === 0 ? 0 : ((files.length - processing) / files.length) * 100;
 
-  async function addFiles(list: FileList | null) {
+  // Tell the page how many uploads are in flight, and warn before the tab closes mid-upload.
+  useEffect(() => {
+    onUploadingChange(uploading.length);
+  }, [uploading.length, onUploadingChange]);
+  useEffect(() => {
+    if (uploading.length === 0) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // some browsers need this to show their prompt
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [uploading.length]);
+
+  function addFiles(list: FileList | null) {
+    if (locked) return;
     const accepted = Array.from(list ?? []).filter((f) => isAccepted(f.name));
-    if (accepted.length === 0) return;
+    if (accepted.length > 0) void uploadFiles(accepted);
+  }
+
+  async function uploadFiles(accepted: File[]) {
     const pending = accepted.map((f) => ({ id: (uploadCount.current += 1), name: f.name }));
     setUploading((current) => [...current, ...pending]);
     setError(null);
@@ -212,11 +247,22 @@ export function SourcesPanel({
       if (result.files.length > 0) setOpen(Math.max(...result.files.map((f) => f.year)));
       await onRefresh();
     } catch (cause) {
-      setError(`Upload failed. ${errorMessage(cause)}`);
+      setError(
+        cause instanceof ApiError && cause.status === 402
+          ? `Upload blocked by your plan. ${cause.message}`
+          : `Upload failed. ${errorMessage(cause)}`,
+      );
     } finally {
       setUploading((current) => current.filter((item) => !pending.includes(item)));
     }
   }
+
+  // Files chosen in the New workspace dialog arrive here and are uploaded straight away.
+  useEffect(() => {
+    const waiting = takePendingUpload(ws.id);
+    if (waiting.length > 0) void uploadFiles(waiting);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per workspace
+  }, [ws.id]);
 
   // Updates one extracted question; the file turns "done" once no question still needs review.
   function updateQuestion(fileId: string, questionId: string, change: (q: ExtractedQuestion) => ExtractedQuestion) {
@@ -316,9 +362,10 @@ export function SourcesPanel({
 
       {/* F2: dropzone with a hidden file input behind the Browse button */}
       <div
+        aria-disabled={locked}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragging(true);
+          if (!locked) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => {
@@ -326,20 +373,23 @@ export function SourcesPanel({
           setDragging(false);
           addFiles(e.dataTransfer.files);
         }}
-        className={`mt-4 flex w-full flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed border-brand p-4 ${
-          dragging ? "bg-accent/30" : "bg-bg"
-        }`}
+        className={`mt-4 flex w-full flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed p-4 transition ${
+          locked ? "cursor-not-allowed border-line bg-bg opacity-60" : "border-brand"
+        } ${dragging ? "bg-accent/30" : "bg-bg"}`}
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl">+</span>
         <span className="min-w-[10rem] flex-1">
           <span className="block text-[15px]">Drag and drop exam papers</span>
-          <span className="block text-[11px] text-muted">PDF, JPG, PNG or HEIC</span>
+          <span className="block text-[11px] text-muted">
+            {locked ? "Wait until your papers are processed" : "PDF, JPG, PNG or HEIC"}
+          </span>
         </span>
         <button
           type="button"
           data-browse-files
+          disabled={locked}
           onClick={() => fileInput.current?.click()}
-          className="rounded-full border border-brand/40 bg-surface px-3 py-1.5 text-[13px]"
+          className="rounded-full border border-brand/40 bg-surface px-3 py-1.5 text-[13px] disabled:cursor-not-allowed disabled:text-disabled"
         >
           Browse files
         </button>
@@ -360,7 +410,8 @@ export function SourcesPanel({
         <>
           <div className="mt-3 flex items-center justify-between text-[13px]">
             <span>
-              {ready} succeeded, {failed} failed
+              {succeeded} succeeded, {failed} failed
+              {processing > 0 && `, ${processing} reading`}
             </span>
             <button type="button" onClick={() => setShowDetails((v) => !v)} className="text-brand">
               Details {showDetails ? "⌃" : "⌄"}
@@ -372,13 +423,19 @@ export function SourcesPanel({
                 .filter((f) => f.status !== "done")
                 .map((f) => (
                   <li key={f.id}>
-                    {f.name}: {f.status === "failed" ? (f.errorReason ?? "Failed") : "Waiting for tag review"}
+                    {f.name}:{" "}
+                    {f.status === "failed"
+                      ? (f.errorReason ?? "Failed")
+                      : f.status === "processing"
+                        ? "Reading…"
+                        : "Read; waiting for tag review"}
                   </li>
                 ))}
-              {failed + needsReview === 0 && <li>All files were read successfully.</li>}
+              {failed + needsReview + processing === 0 && <li>All files were read successfully.</li>}
             </ul>
           )}
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
+            {processing > 0 && <Pill className="bg-bg text-brand">{processing} reading</Pill>}
             <Pill className="bg-success-bg text-[#1f7a46]">{ready} ready</Pill>
             <Pill className="bg-warn-bg text-[#8a6d00]">{needsReview} needs review</Pill>
             <Pill className="bg-danger-bg text-[#b3392f]">{failed} failed</Pill>
@@ -391,19 +448,41 @@ export function SourcesPanel({
           {error}
         </p>
       )}
-      {uploading.length > 0 && (
-        <ul aria-live="polite" className="mt-3 space-y-2">
+      {(uploadingNow || processing > 0) && (
+        <div role="status" aria-live="polite" className="mt-3 rounded-2xl bg-bg p-3">
+          <p className="flex items-center gap-2 text-[13px]">
+            <Spinner />
+            {uploadingNow
+              ? `Uploading ${uploading.length} ${uploading.length === 1 ? "file" : "files"}. Keep this tab open.`
+              : `Reading papers: ${files.length - processing} of ${files.length} done`}
+          </p>
+          <div className="mt-2">
+            <ProgressBar
+              label="Upload and reading progress"
+              value={uploadingNow ? undefined : finishedShare}
+            />
+          </div>
+        </div>
+      )}
+      {uploadingNow && (
+        <ul className="mt-3 space-y-2">
           {uploading.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 rounded-xl bg-bg p-3 text-[13px]">
-              <span className="min-w-0 flex-1 truncate">{item.name}</span>
-              <Pill className="animate-pulse bg-surface text-brand">Uploading and reading</Pill>
+            <li key={item.id} className="flex items-center gap-3 rounded-xl bg-surface p-3 shadow-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg">
+                <Spinner />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px]">{item.name}</span>
+                <SkeletonLine className="mt-1.5 h-2.5 w-24" />
+              </span>
+              <Pill className="bg-bg text-brand">Uploading</Pill>
             </li>
           ))}
         </ul>
       )}
 
       <div className="mt-4 space-y-2">
-        {files.length === 0 && uploading.length === 0 && <p className="text-[13px] text-muted">No papers yet. Add some to get started.</p>}
+        {files.length === 0 && !uploadingNow && <p className="text-[13px] text-muted">No papers yet. Add some to get started.</p>}
         {recentYears.map(renderYear)}
         {olderYears.length > 0 && (
           <>
@@ -477,8 +556,12 @@ export function SourcesPanel({
           />
         </label>
 
-        <button type="submit" className="mt-4 w-full rounded-full bg-brand px-4 py-2.5 text-[15px] text-white">
-          Save context
+        <button
+          type="submit"
+          disabled={locked}
+          className="mt-4 w-full rounded-full bg-brand px-4 py-2.5 text-[15px] text-white disabled:cursor-not-allowed disabled:bg-skeleton disabled:text-disabled"
+        >
+          {locked ? "Available once processing finishes" : "Save context"}
         </button>
       </form>
     </aside>

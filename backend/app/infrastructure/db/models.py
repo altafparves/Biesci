@@ -62,7 +62,7 @@ class SourceFileModel(SQLModel, table=True):
     exam_type: str = Field(default="Final")
     lecturer: str = Field(default="")
     meta: str = Field(default="")
-    status: str = Field(default="done")  # 'done' | 'needs_review' | 'failed'
+    status: str = Field(default="done")  # 'processing' | 'done' | 'needs_review' | 'failed'
     error_reason: Optional[str] = Field(default=None)
     raw_extracted_text: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     created_at: datetime = Field(default_factory=utc_now)

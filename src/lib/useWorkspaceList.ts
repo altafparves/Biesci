@@ -9,11 +9,11 @@ import {
   isOffline,
   listWorkspaces,
   renameWorkspaceRemote,
-  uploadSourceFiles,
 } from "./api";
 import { mockWorkspaces } from "./mock";
 import { currentSessionKey, useSessionKey } from "./session";
 import type { Workspace } from "./types";
+import { stashPendingUpload } from "./pendingUpload";
 import { createWorkspace, useWorkspaces } from "./workspaceStore";
 
 type Result = { session: string } & (
@@ -58,8 +58,9 @@ export function useWorkspaceList() {
   const workspaces =
     current?.status === "live" ? current.workspaces : current?.status === "offline" ? local.workspaces : [];
 
-  // Returns the new id, plus a message when the workspace was made but its files did not arrive.
-  async function create(name: string, files: File[]): Promise<{ id: string; uploadError?: string }> {
+  // Returns the new id at once. Chosen files are not uploaded here: they wait for the workspace page,
+  // which uploads them while showing progress, so the user is never stuck in the dialog.
+  async function create(name: string, files: File[]): Promise<{ id: string }> {
     if (status === "offline") {
       const created = createWorkspace(
         name,
@@ -69,16 +70,8 @@ export function useWorkspaceList() {
       return { id: created.id };
     }
     const created = await createWorkspaceRemote(name);
-    let uploadError: string | undefined;
-    if (files.length > 0) {
-      try {
-        await uploadSourceFiles(created.id, files);
-      } catch (error) {
-        uploadError = errorMessage(error);
-      }
-    }
-    await reload();
-    return { id: created.id, uploadError };
+    stashPendingUpload(created.id, files);
+    return { id: created.id };
   }
 
   async function rename(id: string, name: string) {
