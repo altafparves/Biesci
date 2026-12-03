@@ -59,7 +59,7 @@ export function errorMessage(error: unknown): string {
   return "Cannot reach the server. Check your connection and try again.";
 }
 
-async function readError(res: Response): Promise<ApiError> {
+async function readError(res: Response, quiet = false): Promise<ApiError> {
   let message = `Request failed (${res.status}).`;
   let upgrade: UpgradeInfo | undefined;
   try {
@@ -77,7 +77,7 @@ async function readError(res: Response): Promise<ApiError> {
   } catch {
     // The body was not JSON; keep the generic message.
   }
-  if (upgrade && typeof window !== "undefined") {
+  if (upgrade && !quiet && typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent<UpgradeInfo>(UPGRADE_EVENT, { detail: upgrade }));
   }
   return new ApiError(res.status, message, upgrade);
@@ -116,7 +116,13 @@ function renewSession(): Promise<boolean> {
   return refreshing;
 }
 
-async function apiRequest(path: string, options: RequestInit = {}, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+// `quiet` keeps a plan-limit answer from opening the upgrade toast (used by background work).
+async function apiRequest(
+  path: string,
+  options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  quiet = false,
+): Promise<Response> {
   const send = () => {
     const headers = new Headers(options.headers);
     const token = getAuthToken();
@@ -137,12 +143,12 @@ async function apiRequest(path: string, options: RequestInit = {}, timeoutMs = D
     if (!(await renewSession())) throw new ApiError(401, "Your session has expired. Please log in again.");
     res = await send();
   }
-  if (!res.ok) throw await readError(res);
+  if (!res.ok) throw await readError(res, quiet);
   return res;
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs?: number): Promise<T> {
-  const res = await apiRequest(path, options, timeoutMs);
+async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs?: number, quiet = false): Promise<T> {
+  const res = await apiRequest(path, options, timeoutMs, quiet);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -169,9 +175,11 @@ export function deleteWorkspaceRemote(id: string): Promise<void> {
   return apiFetch(workspacePath(id), { method: "DELETE" });
 }
 
+// The server answers as soon as the files are saved; each file starts as "processing".
 export interface UploadResult {
   jobId: string;
   uploadedCount: number;
+  processingCount?: number;
   succeededCount: number;
   failedCount: number;
   files: ExamFile[];
@@ -222,11 +230,13 @@ export function saveExamContext(workspaceId: string, context: Partial<ExamContex
 export function regenerateInsight(
   workspaceId: string,
   toolKey: string,
+  options: { quiet?: boolean } = {},
 ): Promise<{ type: string; updatedCount: number; workspaceId: string }> {
   return apiFetch(
     `${workspacePath(workspaceId)}/insights/${encodeURIComponent(toolKey)}/regenerate`,
     { method: "POST" },
     AI_TIMEOUT_MS,
+    options.quiet,
   );
 }
 

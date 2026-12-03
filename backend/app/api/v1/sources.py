@@ -1,5 +1,5 @@
 from typing import Any, Optional
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile, status
 from app.api.deps import require_workspace_access
 from sqlmodel import Session
 from app.infrastructure.db.models import UserModel
@@ -34,6 +34,7 @@ class UpdateSourceMetadataRequest(CamelModel):
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 async def upload_sources(
     workspace_id: str,
+    background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
@@ -45,11 +46,13 @@ async def upload_sources(
         file_payloads.append(
             (upload.filename or "exam.pdf", upload.content_type or "application/octet-stream", content)
         )
-    return await ingest_source_batch_service(
+    result = await ingest_source_batch_service(
         session,
         workspace_id=workspace_id,
         files=file_payloads,
     )
+    background_tasks.add_task(result.pop("_work"))  # OCR and tagging run after the response is sent
+    return result
 
 
 @router.get("")
