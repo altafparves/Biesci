@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     cors_origins: str = "http://localhost:3000,https://biesci.vercel.app"
 
+    # Subscription plans: the demo account (and any emails listed) are set to this plan on startup.
+    demo_plan: str = "ace"
+    demo_plan_emails: str = ""
+
     # Supabase PostgreSQL + Auth + Storage
     database_url: str = ""
     supabase_url: str = ""

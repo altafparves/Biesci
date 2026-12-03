@@ -35,6 +35,16 @@ def _register(client, email):
         json={"email": email, "password": "Password12345", "fullName": "Student"},
     )
     assert res.status_code == 201
+    # ZIP export is a paid feature, so these isolation tests run as Ace users.
+    from sqlmodel import Session, select
+    from app.infrastructure.db.models import UserModel
+    from app.infrastructure.db.session import get_engine
+
+    with Session(get_engine()) as session:
+        user = session.exec(select(UserModel).where(UserModel.email == email)).one()
+        user.plan = "ace"
+        session.add(user)
+        session.commit()
     return {"Authorization": f"Bearer {res.json()['accessToken']}"}
 
 
@@ -123,5 +133,8 @@ def test_other_requests_can_write_while_ai_calls_run(client, monkeypatch):
 
     monkeypatch.setattr("app.services.ingestion_service.get_ai_adapter", lambda: WritingDuringAi())
     res = _upload(client, "algo")
-    assert res.json()["succeededCount"] == 1, res.json()
+    assert res.status_code == 202
+    from app.worker.queue import job_queue
+
+    assert job_queue.get_job(res.json()["jobId"]).result_payload["succeededCount"] == 1
     assert writes

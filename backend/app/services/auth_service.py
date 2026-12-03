@@ -17,6 +17,7 @@ from app.schemas.auth import (
     UpdateUserProfileRequest,
     UserProfile,
 )
+from app.services.plans import normalize_plan
 from app.services.workspace_service import DEMO_USER_ID, delete_workspace_service
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -69,6 +70,7 @@ def build_auth_response(user: UserModel) -> AuthTokenResponse:
             email=user.email,
             full_name=user.full_name,
             institution=user.institution,
+            plan=user.plan,
             created_at=user.created_at,
         ),
     )
@@ -219,6 +221,7 @@ def get_optional_user(
             email="demo@biesci.local" if email_taken else "deva@example.com",
             full_name="Deva Zukananda",
             institution="DTETI UGM",
+            plan=normalize_plan(get_settings().demo_plan),
         )
         session.add(demo)
         session.commit()
@@ -253,6 +256,7 @@ def update_user_profile_service(
         email=user.email,
         full_name=user.full_name,
         institution=user.institution,
+        plan=user.plan,
         created_at=user.created_at,
     )
 

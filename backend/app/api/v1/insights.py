@@ -10,7 +10,16 @@ from app.schemas.insights import (
     RegenerateInsightResponse,
     TopicMapResponse,
 )
+from app.infrastructure.db.models import UserModel
+from app.services.auth_service import get_optional_user
 from app.services.insight_service import InsightService
+from app.services.plans import (
+    check_prediction_generate,
+    limits_for,
+    record_prediction_generated,
+    require_lecturer_dossier,
+    require_prediction_access,
+)
 from app.worker.hub import processing_hub
 
 router = APIRouter(
@@ -37,21 +46,41 @@ def get_topic_map(
     workspace_id: str,
     exam_type: Optional[str] = Query(default=None, alias="examType"),
     lecturer: Optional[str] = Query(default=None),
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> TopicMapResponse:
     _require_workspace(session, workspace_id)
     svc = InsightService(session)
     years = svc.get_years(workspace_id)
     rows = svc.get_topic_map(workspace_id, exam_type=exam_type, lecturer=lecturer)
+    max_years = limits_for(user)["topicMapYears"]
+    if max_years is not None:
+        # Free plan: only the most recent year(s), not the cross-year view.
+        years = sorted(years)[-max_years:]
+        rows = [
+            row.model_copy(
+                update={
+                    "counts": {y: c for y, c in row.counts.items() if y in years},
+                    "slices": [
+                        s.model_copy(update={"counts": {y: c for y, c in s.counts.items() if y in years}})
+                        for s in (row.slices or [])
+                    ]
+                    or None,
+                }
+            )
+            for row in rows
+        ]
     return TopicMapResponse(years=years, rows=rows)
 
 
 @router.get("/lecturers", response_model=list[LecturerDossier])
 def list_lecturers(
     workspace_id: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> list[LecturerDossier]:
     _require_workspace(session, workspace_id)
+    require_lecturer_dossier(user)
     return InsightService(session).list_lecturers(workspace_id)
 
 
@@ -59,9 +88,11 @@ def list_lecturers(
 def get_lecturer_dossier(
     workspace_id: str,
     name: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> LecturerDossier:
     _require_workspace(session, workspace_id)
+    require_lecturer_dossier(user)
     dossier = InsightService(session).get_lecturer_dossier(workspace_id, name)
     if dossier is None:
         raise HTTPException(
@@ -74,9 +105,11 @@ def get_lecturer_dossier(
 @router.get("/predictions", response_model=PredictionsResponse)
 def get_predictions(
     workspace_id: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> PredictionsResponse:
     _require_workspace(session, workspace_id)
+    require_prediction_access(user)
     ctx_model = session.exec(
         select(ExamContextModel).where(ExamContextModel.workspace_id == workspace_id)
     ).first()
@@ -103,14 +136,20 @@ def get_predictions(
 async def regenerate_insight(
     workspace_id: str,
     insight_type: str,
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> RegenerateInsightResponse:
-    _require_workspace(session, workspace_id)
+    ws = _require_workspace(session, workspace_id)
     if insight_type not in VALID_INSIGHT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid insight type '{insight_type}'. Valid types: {', '.join(VALID_INSIGHT_TYPES)}",
         )
+
+    if insight_type == "lecturer-dossier":
+        require_lecturer_dossier(user)
+    elif insight_type == "exam-prediction":
+        check_prediction_generate(user, ws)
 
     svc = InsightService(session)
     if insight_type == "topic-map":
@@ -119,6 +158,7 @@ async def regenerate_insight(
         updated_count = len(svc.recompute_lecturer_dossiers(workspace_id))
     else:
         updated_count = len(svc.recompute_predictions(workspace_id))
+        record_prediction_generated(session, ws)
 
     await processing_hub.publish(
         "InsightsUpdated",

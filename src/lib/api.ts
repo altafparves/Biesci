@@ -23,11 +23,21 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const AI_TIMEOUT_MS = 120_000;
 const UPLOAD_TIMEOUT_MS = 300_000;
 
+// The plan does not allow the action (HTTP 402 with code "upgrade_required").
+export interface UpgradeInfo {
+  feature: string;
+  requiredPlan: string;
+  message: string;
+}
+
+export const UPGRADE_EVENT = "biesci:upgrade-required";
+
 // The server answered with an error status.
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly upgrade?: UpgradeInfo,
   ) {
     super(message);
     this.name = "ApiError";
@@ -49,16 +59,28 @@ export function errorMessage(error: unknown): string {
   return "Cannot reach the server. Check your connection and try again.";
 }
 
-async function readError(res: Response): Promise<ApiError> {
+async function readError(res: Response, quiet = false): Promise<ApiError> {
   let message = `Request failed (${res.status}).`;
+  let upgrade: UpgradeInfo | undefined;
   try {
     const body: { detail?: unknown } = await res.json();
+    const detail = body.detail as Partial<UpgradeInfo> & { code?: string };
     if (typeof body.detail === "string") message = body.detail;
-    else if (res.status === 422) message = "Please check the values you entered.";
+    else if (detail && typeof detail === "object" && detail.code === "upgrade_required") {
+      upgrade = {
+        feature: String(detail.feature ?? ""),
+        requiredPlan: String(detail.requiredPlan ?? ""),
+        message: String(detail.message ?? "Upgrade your plan to use this feature."),
+      };
+      message = upgrade.message;
+    } else if (res.status === 422) message = "Please check the values you entered.";
   } catch {
     // The body was not JSON; keep the generic message.
   }
-  return new ApiError(res.status, message);
+  if (upgrade && !quiet && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<UpgradeInfo>(UPGRADE_EVENT, { detail: upgrade }));
+  }
+  return new ApiError(res.status, message, upgrade);
 }
 
 interface AuthTokens {
@@ -94,7 +116,13 @@ function renewSession(): Promise<boolean> {
   return refreshing;
 }
 
-async function apiRequest(path: string, options: RequestInit = {}, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Response> {
+// `quiet` keeps a plan-limit answer from opening the upgrade toast (used by background work).
+async function apiRequest(
+  path: string,
+  options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  quiet = false,
+): Promise<Response> {
   const send = () => {
     const headers = new Headers(options.headers);
     const token = getAuthToken();
@@ -115,12 +143,12 @@ async function apiRequest(path: string, options: RequestInit = {}, timeoutMs = D
     if (!(await renewSession())) throw new ApiError(401, "Your session has expired. Please log in again.");
     res = await send();
   }
-  if (!res.ok) throw await readError(res);
+  if (!res.ok) throw await readError(res, quiet);
   return res;
 }
 
-async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs?: number): Promise<T> {
-  const res = await apiRequest(path, options, timeoutMs);
+async function apiFetch<T>(path: string, options: RequestInit = {}, timeoutMs?: number, quiet = false): Promise<T> {
+  const res = await apiRequest(path, options, timeoutMs, quiet);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -147,9 +175,11 @@ export function deleteWorkspaceRemote(id: string): Promise<void> {
   return apiFetch(workspacePath(id), { method: "DELETE" });
 }
 
+// The server answers as soon as the files are saved; each file starts as "processing".
 export interface UploadResult {
   jobId: string;
   uploadedCount: number;
+  processingCount?: number;
   succeededCount: number;
   failedCount: number;
   files: ExamFile[];
@@ -200,11 +230,13 @@ export function saveExamContext(workspaceId: string, context: Partial<ExamContex
 export function regenerateInsight(
   workspaceId: string,
   toolKey: string,
+  options: { quiet?: boolean } = {},
 ): Promise<{ type: string; updatedCount: number; workspaceId: string }> {
   return apiFetch(
     `${workspacePath(workspaceId)}/insights/${encodeURIComponent(toolKey)}/regenerate`,
     { method: "POST" },
     AI_TIMEOUT_MS,
+    options.quiet,
   );
 }
 
@@ -340,9 +372,15 @@ interface ProfileResponse {
   fullName: string;
   email: string;
   institution: string;
+  plan?: string;
 }
 
-const toProfile = (p: ProfileResponse): UserProfile => ({ name: p.fullName, email: p.email, program: p.institution });
+const toProfile = (p: ProfileResponse): UserProfile => ({
+  name: p.fullName,
+  email: p.email,
+  program: p.institution,
+  plan: p.plan ?? "free",
+});
 
 export async function getCurrentUser(): Promise<UserProfile> {
   return toProfile(await apiFetch<ProfileResponse>("/users/me"));

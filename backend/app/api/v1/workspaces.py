@@ -9,6 +9,7 @@ from app.schemas.domain import (
     Workspace,
 )
 from app.services.auth_service import get_optional_user
+from app.services.plans import check_workspace_create
 from app.services.workspace_service import (
     create_workspace_service,
     delete_workspace_service,
@@ -34,6 +35,7 @@ def create_workspace(
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> Workspace:
+    check_workspace_create(session, user)
     return create_workspace_service(session, body, user.id)
 
 

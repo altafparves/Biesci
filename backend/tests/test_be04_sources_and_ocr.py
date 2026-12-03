@@ -72,14 +72,24 @@ def test_batch_upload_isolates_blurry_file_and_persists_questions_with_embedding
     payload = res.json()
     assert payload["jobId"]
     assert payload["uploadedCount"] == 3
-    assert payload["succeededCount"] == 2
-    assert payload["failedCount"] == 1
+    # The request returns before OCR: every file is "processing" in the response...
+    assert payload["processingCount"] == 3
+    assert {f["status"] for f in payload["files"]} == {"processing"}
 
-    files_by_name = {f["name"]: f for f in payload["files"]}
+    # ...and the background job (run by TestClient before it returns) finishes them.
+    listing = client.get("/api/v1/workspaces/algo/sources").json()
+    files_by_name = {f["name"]: f for f in listing["files"] if f["name"] in {f2["name"] for f2 in payload["files"]}}
     assert files_by_name["Final_2025_Batch.pdf"]["status"] in ("done", "needs_review")
     assert files_by_name["Midterm_2024_Valid.png"]["status"] in ("done", "needs_review")
     assert files_by_name["Quiz_2023_Blurry.png"]["status"] == "failed"
     assert files_by_name["Quiz_2023_Blurry.png"]["errorReason"] == "Image too blurry"
+    assert listing["summary"]["processing"] == 0
+    from app.worker.queue import job_queue
+
+    done = job_queue.get_job(payload["jobId"])
+    assert done.status == "completed"
+    assert done.result_payload["succeededCount"] == 2
+    assert done.result_payload["failedCount"] == 1
 
     # Verify extracted questions have persisted embeddings on QuestionModel
     pdf_sid = files_by_name["Final_2025_Batch.pdf"]["id"]

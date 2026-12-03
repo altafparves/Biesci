@@ -9,9 +9,9 @@ const CAPTIONS = [
 
 export function PixelBand() {
   return (
-    <section aria-labelledby="band-heading" className="mx-auto max-w-[1440px] px-6 py-12 lg:px-12 lg:py-24">
+    <section aria-labelledby="band-heading" className="mx-auto max-w-[1440px] px-6 py-8 lg:px-12 lg:py-16">
       <Hairline />
-      <div className="mt-6 flex flex-col gap-4 lg:mt-12 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+      <div data-reveal="in" className="mt-4 flex flex-col gap-4 lg:mt-6 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
         <h2
           id="band-heading"
           className="font-serif text-[44px] leading-[48px] tracking-[-0.015em] lg:text-[64px] lg:leading-[64px]"
@@ -26,12 +26,12 @@ export function PixelBand() {
         </p>
       </div>
 
-      <div className="mt-6 overflow-hidden rounded-[22px] bg-subtle lg:mt-12">
+      <div data-reveal="out" className="mt-4 overflow-hidden rounded-[22px] bg-subtle lg:mt-6">
         <PixelArt cols={38} rows={30} cell={9} className="block md:hidden" />
         <PixelArt cols={84} rows={26} cell={16} className="hidden md:block" />
       </div>
 
-      <ul className="mt-6 flex justify-between gap-4 text-[11px] leading-[14px] text-muted lg:mt-12">
+      <ul data-reveal="in" className="mt-4 flex justify-between gap-4 text-[11px] leading-[14px] text-muted lg:mt-6">
         {CAPTIONS.map((caption) => (
           <li key={caption.long}>
             <span className="md:hidden">{caption.short}</span>
