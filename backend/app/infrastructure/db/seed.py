@@ -74,6 +74,7 @@ def _seed_question_with_tags(
             embedding=embedding,
         )
     )
+    session.flush()
     for tag_key, (label, val, conf, low_conf) in tags.items():
         session.add(
             QuestionTagModel(
@@ -104,6 +105,7 @@ def seed_initial_data(session: Session) -> None:
         institution="DTETI UGM",
     )
     session.add(demo_user)
+    session.flush()
 
     # 1. ALGORITHMS AND DATA STRUCTURE ("algo")
     session.add(
@@ -117,6 +119,7 @@ def seed_initial_data(session: Session) -> None:
             last_activity_label="2 hours ago",
         )
     )
+    session.flush()
     session.add(
         ExamContextModel(
             workspace_id="algo",
@@ -157,6 +160,7 @@ def seed_initial_data(session: Session) -> None:
                 error_reason=err,
             )
         )
+    session.flush()
 
     # Low-confidence Question 4 on Final_2024.png (f3)
     _seed_question_with_tags(
@@ -295,6 +299,7 @@ def seed_initial_data(session: Session) -> None:
         target_topics=["Sorting", "Graph Traversal", "Dynamic Programming", "Hashing", "Greedy", "Trees", "Complexity Analysis"],
     )
     session.add(ps_algo)
+    session.flush()
 
     algo_practice_items = [
         {
@@ -473,6 +478,7 @@ def seed_initial_data(session: Session) -> None:
                 last_activity_label=course["last_activity_label"],
             )
         )
+        session.flush()
         session.add(
             ExamContextModel(
                 workspace_id=cid,
@@ -520,6 +526,7 @@ def seed_initial_data(session: Session) -> None:
             last_activity_label="Just now",
         )
     )
+    session.flush()
     session.add(
         ExamContextModel(
             workspace_id="untitled",
