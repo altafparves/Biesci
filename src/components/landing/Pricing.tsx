@@ -40,7 +40,7 @@ function Value({ value }: { value: PlanValue }) {
 
 export function Pricing() {
   return (
-    <section id="pricing" className="mx-auto max-w-[1440px] px-6 py-12 lg:px-12 lg:py-24">
+    <section id="pricing" className="mx-auto max-w-[1440px] px-6 py-8 lg:px-12 lg:py-16">
       <Hairline />
       <SectionHeader
         eyebrow="Pricing"
@@ -50,11 +50,12 @@ export function Pricing() {
             <br className="hidden md:block" /> your exam week.
           </>
         }
-        className="mt-8 lg:mt-16"
+        className="mt-6 lg:mt-10"
       />
       <ul className="mx-auto mt-8 grid max-w-xl gap-6 lg:mt-16 lg:max-w-none lg:grid-cols-3">
         {PLANS.map((plan) => (
           <li
+            data-reveal={plan.popular ? "out" : "in"}
             key={plan.id}
             className={`flex flex-col items-start gap-6 rounded-[22px] bg-surface p-6 md:p-8 ${
               plan.popular ? "border-2 border-brand shadow-xl shadow-brand/15" : "border border-line"
