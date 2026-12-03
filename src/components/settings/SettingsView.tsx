@@ -11,6 +11,7 @@ import {
   isOffline,
   updateUserProfile,
 } from "@/lib/api";
+import { PlanBadge } from "@/components/PlanBadge";
 import { GUEST, useSessionKey } from "@/lib/session";
 import type { UserProfile } from "@/lib/types";
 import { useWorkspaceList } from "@/lib/useWorkspaceList";
@@ -44,7 +45,7 @@ function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workspace";
 }
 
-const EMPTY_PROFILE: UserProfile = { name: "", email: "", program: "" };
+const EMPTY_PROFILE: UserProfile = { name: "", email: "", program: "", plan: "free" };
 
 export function SettingsView() {
   const router = useRouter();
@@ -152,7 +153,15 @@ export function SettingsView() {
       <h1 className="font-serif text-[40px] leading-tight">Settings</h1>
 
       <section className="mt-6 rounded-[28px] bg-surface p-6 shadow-sm">
-        <h2 className="text-[22px]">Profile</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[22px]">Profile</h2>
+          {profileReady && (
+            <Link href="/pricing" className="flex items-center gap-2 text-[13px] text-muted hover:text-ink">
+              <PlanBadge plan={profile.plan} />
+              View plans
+            </Link>
+          )}
+        </div>
         {session === GUEST ? (
           <p className="mt-3 text-[15px] text-muted">
             <Link href="/login" className="text-brand underline">

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { logoutUser } from "@/lib/api";
+import { PlanBadge } from "@/components/PlanBadge";
+import { useCurrentPlan } from "@/lib/useCurrentPlan";
 import { GUEST, useSessionKey } from "@/lib/session";
 import { resetWorkspaces } from "@/lib/workspaceStore";
 
@@ -13,6 +15,7 @@ export function AccountMenu() {
   const router = useRouter();
   const session = useSessionKey();
   const signedIn = session !== null && session !== GUEST;
+  const plan = useCurrentPlan();
 
   function logOut() {
     setOpen(false);
@@ -40,6 +43,14 @@ export function AccountMenu() {
       </button>
       {open && (
         <ul className="absolute right-0 top-full z-20 mt-2 w-44 rounded-2xl bg-surface p-2 text-[15px] shadow-lg ring-1 ring-line/50">
+          {plan && (
+            <li>
+              <Link href="/pricing" className="flex items-center justify-between rounded-xl px-3 py-2 hover:bg-bg">
+                Plan
+                <PlanBadge plan={plan} />
+              </Link>
+            </li>
+          )}
           <li>
             <Link href="/settings" className="block rounded-xl px-3 py-2 hover:bg-bg">
               Settings

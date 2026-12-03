@@ -25,6 +25,7 @@ class UserProfile(CamelModel):
     email: str
     full_name: str
     institution: str
+    plan: str = "free"
     created_at: datetime
 
 

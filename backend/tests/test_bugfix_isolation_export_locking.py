@@ -35,6 +35,16 @@ def _register(client, email):
         json={"email": email, "password": "Password12345", "fullName": "Student"},
     )
     assert res.status_code == 201
+    # ZIP export is a paid feature, so these isolation tests run as Ace users.
+    from sqlmodel import Session, select
+    from app.infrastructure.db.models import UserModel
+    from app.infrastructure.db.session import get_engine
+
+    with Session(get_engine()) as session:
+        user = session.exec(select(UserModel).where(UserModel.email == email)).one()
+        user.plan = "ace"
+        session.add(user)
+        session.commit()
     return {"Authorization": f"Bearer {res.json()['accessToken']}"}
 
 

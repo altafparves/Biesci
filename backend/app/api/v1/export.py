@@ -5,6 +5,7 @@ from app.infrastructure.db.models import UserModel
 from app.infrastructure.db.session import get_session
 from app.schemas.export import ExportJobResponse
 from app.services.auth_service import get_optional_user
+from app.services.plans import require_zip_export
 from app.services.export_service import (
     build_workspace_export_zip,
     create_export_job_service,
@@ -32,6 +33,7 @@ async def create_export_job(
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> ExportJobResponse:
+    require_zip_export(user)
     job = await create_export_job_service(session, workspace_id, user.id)
     if job is None:
         raise HTTPException(
@@ -47,6 +49,7 @@ async def download_workspace_export(
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> Response:
+    require_zip_export(user)
     data = await build_workspace_export_zip(session, workspace_id, user.id)
     if data is None:
         raise HTTPException(

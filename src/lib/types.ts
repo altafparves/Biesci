@@ -121,4 +121,5 @@ export interface UserProfile {
   name: string;
   email: string;
   program: string;
+  plan: string;
 }
