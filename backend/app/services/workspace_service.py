@@ -55,7 +55,7 @@ EXAM_KEYWORDS_RE = re.compile(
     r"\b(final|midterm|quiz|exam|uts|uas|paper|test|solutions?|semester|fall|spring)\b",
     re.IGNORECASE,
 )
-YEAR_TOKEN_RE = re.compile(r"\b(20\d{2}|\d{2})\b")
+YEAR_TOKEN_RE = re.compile(r"\b(20\d{2}|\d{2})(?:[:/\-](20\d{2}|\d{2}))*\b")
 
 
 def infer_course_name_from_filenames(file_names: list[str]) -> str:
@@ -228,11 +228,23 @@ def hydrate_workspace(session: Session, ws_model: WorkspaceModel) -> Workspace:
         for pm in pred_models
     ]
 
-    practice_items = session.exec(
-        select(PracticeItemModel)
-        .where(PracticeItemModel.workspace_id == ws_model.id)
-        .order_by(PracticeItemModel.sort_order.asc())
-    ).all()
+    latest_set = session.exec(
+        select(PracticeSetModel)
+        .where(PracticeSetModel.workspace_id == ws_model.id)
+        .order_by(PracticeSetModel.created_at.desc())
+    ).first()
+    if latest_set is not None:
+        practice_items = session.exec(
+            select(PracticeItemModel)
+            .where(PracticeItemModel.practice_set_id == latest_set.id)
+            .order_by(PracticeItemModel.sort_order.asc())
+        ).all()
+    else:
+        practice_items = session.exec(
+            select(PracticeItemModel)
+            .where(PracticeItemModel.workspace_id == ws_model.id)
+            .order_by(PracticeItemModel.sort_order.asc())
+        ).all()
     practice_dtos = [
         PracticeQuestion(
             id=pi.id,
@@ -312,7 +324,7 @@ def create_workspace_service(
         id=ws_id,
         user_id=user_id,
         name=final_name,
-        question_count_override=0,
+        question_count_override=None,
         last_activity_at=now,
         last_activity_label="Just now",
     )

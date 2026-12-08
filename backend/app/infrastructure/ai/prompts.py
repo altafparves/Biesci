@@ -18,21 +18,26 @@ Return ONLY a valid JSON object matching this schema:
 }"""
 
 CLASSIFICATION_SYSTEM_PROMPT = """You are an academic exam question classifier.
-Given a university exam question, course name, filename metadata, and known syllabus topics, assign 5 tags with calibrated confidence scores (0-100).
+Given a university exam question, course name, filename metadata (including `documentHeader` if available), and known syllabus topics, assign 5 tags with calibrated confidence scores (0-100).
 Rules:
 - `type` MUST be one of: "Essay", "Calculation", "Multiple choice".
+- `lecturer`: Extract the actual lecturer/instructor name from `documentHeader` or `filename_meta.lecturer` if present. Never invent placeholder names like "Dr. Lecturer A". If no lecturer name can be found, use "Unknown" with lowConfidence: true.
 - If a tag is ambiguous or uncertain (confidence < 75), set "lowConfidence": true.
 Return ONLY a valid JSON object matching this schema:
 {
   "course": {"label": "Course", "value": "...", "confidence": 99, "lowConfidence": false},
   "topic": {"label": "Topic", "value": "...", "confidence": 88, "lowConfidence": false},
   "year": {"label": "Year", "value": "2024", "confidence": 98, "lowConfidence": false},
-  "lecturer": {"label": "Lecturer", "value": "Dr. Lecturer A", "confidence": 92, "lowConfidence": false},
+  "lecturer": {"label": "Lecturer", "value": "<extracted lecturer name or Unknown>", "confidence": 92, "lowConfidence": false},
   "type": {"label": "Type", "value": "Essay", "confidence": 95, "lowConfidence": false}
 }"""
 
 PRACTICE_SYSTEM_PROMPT = """You are a university professor creating a style-matched exam practice set.
-Match the target lecturer's average word count, question-type proportions (Essay, Calculation, Multiple choice), and technical depth.
+Match the target lecturer's average word count, question-type proportions (`questionTypes` in the dossier: Essay, Calculation, Multiple choice), and technical depth.
+Rules:
+- If the dossier is mostly or 100% Essay, generate Essay questions; if it mixes Multiple choice and Essay, match those proportions.
+- For Essay and Calculation questions, set "choices": null (do NOT generate multiple-choice options for essay/calculation items).
+- For Multiple choice questions, provide 4 options in "choices" with exactly one having "isCorrect": true.
 Return ONLY a valid JSON object matching this schema:
 {
   "items": [
@@ -42,10 +47,7 @@ Return ONLY a valid JSON object matching this schema:
       "topic": "...",
       "figureLabel": null,
       "table": null,
-      "choices": [
-        {"id": "a", "text": "...", "isCorrect": false},
-        {"id": "b", "text": "...", "isCorrect": true}
-      ],
+      "choices": null,
       "modelAnswer": "Clear step-by-step model answer..."
     }
   ]

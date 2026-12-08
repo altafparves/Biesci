@@ -17,6 +17,7 @@ export function NewWorkspaceDialog({
   onCreate: (name: string, files: File[]) => void;
 }) {
   const [name, setName] = useState(DEFAULT_NAME);
+  const [titleTouched, setTitleTouched] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -28,12 +29,14 @@ export function NewWorkspaceDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // US1 AC1: the first file fills in the course name while it is still "Untitled".
+  // US1 AC1: the first file fills in the course name while it is still "Untitled" and untouched by the user.
   function addFiles(list: FileList | null) {
     const accepted = Array.from(list ?? []).filter((f) => isAcceptedFile(f.name));
     if (accepted.length === 0) return;
     setFiles((current) => [...current, ...accepted]);
-    if (name.trim() === "" || name.trim() === DEFAULT_NAME) setName(courseNameFromFile(accepted[0].name));
+    if (!titleTouched && (name.trim() === "" || name.trim() === DEFAULT_NAME)) {
+      setName(courseNameFromFile(accepted[0].name));
+    }
   }
 
   return (
@@ -67,7 +70,10 @@ export function NewWorkspaceDialog({
           COURSE NAME
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setTitleTouched(true);
+              setName(e.target.value);
+            }}
             autoFocus
             className="mt-1 block w-full rounded-xl border border-brand/40 bg-surface px-4 py-3 text-[17px] normal-case tracking-normal text-ink"
           />

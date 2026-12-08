@@ -1,5 +1,5 @@
 from typing import Any, Optional
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from app.api.deps import require_workspace_access
 from sqlmodel import Session
 from app.infrastructure.db.session import get_session
@@ -28,15 +28,29 @@ class UpdateSourceMetadataRequest(CamelModel):
     meta: Optional[str] = None
 
 
+MAX_UPLOAD_FILE_BYTES = 25 * 1024 * 1024
+MAX_UPLOAD_BATCH_FILES = 20
+
+
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 async def upload_sources(
     workspace_id: str,
     files: list[UploadFile] = File(...),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
+    if len(files) > MAX_UPLOAD_BATCH_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Too many files in one upload (max {MAX_UPLOAD_BATCH_FILES}).",
+        )
     file_payloads: list[tuple[str, str, bytes]] = []
     for upload in files:
-        content = await upload.read()
+        content = await upload.read(MAX_UPLOAD_FILE_BYTES + 1)
+        if len(content) > MAX_UPLOAD_FILE_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File '{upload.filename or 'exam.pdf'}' exceeds the 25 MB limit.",
+            )
         file_payloads.append(
             (upload.filename or "exam.pdf", upload.content_type or "application/octet-stream", content)
         )

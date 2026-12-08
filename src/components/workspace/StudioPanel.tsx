@@ -26,6 +26,7 @@ export function StudioPanel({
   const hasFiles = ws.files.length > 0;
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [generating, setGenerating] = useState<Record<string, boolean>>({});
+  const anyBusy = Object.values(generating).some(Boolean);
   const [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(DEFAULT_QUESTIONS);
   const [added, setAdded] = useState<string[]>([]); // topics the user typed in
@@ -36,7 +37,7 @@ export function StudioPanel({
   const suggested = [...new Set([...ws.topicMap.slice(0, MAX_SUGGESTED_TOPICS).map((row) => row.topic), ...added])];
 
   async function generate(key: string) {
-    if (!hasFiles || generating[key]) return;
+    if (!hasFiles || anyBusy) return;
     setGenerating((current) => ({ ...current, [key]: true }));
     setError(null);
     try {
@@ -120,7 +121,7 @@ export function StudioPanel({
             <li key={t.key}>
               <button
                 type="button"
-                disabled={!hasFiles || busy}
+                disabled={!hasFiles || anyBusy}
                 onClick={() => generate(t.key)}
                 className="flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -132,11 +133,17 @@ export function StudioPanel({
                   </span>
                 </span>
                 <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] ${
                     busy ? "bg-bg text-brand" : "border border-brand/40"
                   }`}
                 >
-                  {busy ? "Generating" : "Generate"}
+                  {busy && (
+                    <span
+                      aria-hidden
+                      className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-brand border-t-transparent"
+                    />
+                  )}
+                  {busy ? "Generating…" : "Generate"}
                 </span>
               </button>
               {busy && <div className="mx-4 -mt-2 h-1 w-1/3 animate-pulse rounded-full bg-brand" />}
@@ -215,11 +222,17 @@ export function StudioPanel({
 
         <button
           type="button"
-          disabled={!hasFiles || generating["practice-set"]}
+          disabled={!hasFiles || anyBusy}
           onClick={() => generate("practice-set")}
-          className="mt-4 w-full rounded-full bg-brand px-4 py-2.5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {generating["practice-set"] ? "Generating" : `Generate ${count} questions`}
+          {generating["practice-set"] && (
+            <span
+              aria-hidden
+              className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
+            />
+          )}
+          {generating["practice-set"] ? "Generating…" : `Generate ${count} questions`}
         </button>
       </div>
     </aside>

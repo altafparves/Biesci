@@ -43,8 +43,12 @@ class SupabaseFileStorage:
             return None
 
     def _local_path(self, storage_path: str) -> Path:
+        root = self._local_root.resolve()
         clean = storage_path.lstrip("/")
-        return self._local_root / clean
+        target = (root / clean).resolve()
+        if not target.is_relative_to(root):
+            raise ValueError(f"Invalid storage path: {storage_path}")
+        return target
 
     def save_file(
         self,

@@ -38,9 +38,28 @@ def validate_extension(filename: str) -> str:
     return ext
 
 
+LECTURER_LINE_RE = re.compile(
+    r"(?:lecturer|lecturers|dosen|pengajar|instructor|instructors|team)\s*[:\-]\s*([^\n\r|•]+)",
+    re.IGNORECASE,
+)
+
+
+def extract_lecturer_from_text(raw_text: str) -> Optional[str]:
+    """Extract lecturer name(s) from the exam header if explicitly stated in the document."""
+    if not raw_text:
+        return None
+    header = raw_text[:2000]
+    match = LECTURER_LINE_RE.search(header)
+    if match:
+        candidate = re.split(r"\s*(?:\||•|Duration|Date|Time|Tanggal|Durasi)\b", match.group(1), flags=re.IGNORECASE)[0].strip(" .:-")
+        if 2 <= len(candidate) <= 80:
+            return candidate
+    return None
+
+
 def infer_file_metadata(
     filename: str,
-    default_lecturer: str = "Dr. Lecturer A",
+    default_lecturer: str = "",
 ) -> tuple[int, str, str, str]:
     year_match = YEAR_RE.search(filename)
     year = int(year_match.group(1)) if year_match else datetime.now(timezone.utc).year
@@ -54,8 +73,8 @@ def infer_file_metadata(
     else:
         exam_type = "Final"
 
-    lecturer = default_lecturer or "Dr. Lecturer A"
-    meta = f"{exam_type} · {lecturer}"
+    lecturer = (default_lecturer or "").strip()
+    meta = f"{exam_type} · {lecturer}" if lecturer else exam_type
     return year, exam_type, lecturer, meta
 
 
@@ -178,10 +197,16 @@ async def _process_single_source(
     # these slow requests locks SQLite for all other requests.
     ai = get_ai_adapter()
     course_name = workspace.name
+    detected_lecturer = extract_lecturer_from_text(raw_text)
+    if detected_lecturer:
+        source_model.lecturer = detected_lecturer
+        source_model.meta = f"{source_model.exam_type} · {detected_lecturer}"
+
     filename_meta = {
         "year": source_model.year,
         "examType": source_model.exam_type,
         "lecturer": source_model.lecturer,
+        "documentHeader": raw_text[:1000] if raw_text else "",
     }
 
     extracted = await ai.extract_questions_from_document(
@@ -256,6 +281,12 @@ async def _process_single_source(
             ]
             review_events.append({"questionId": q_id, "lowConfidenceTags": low_keys})
 
+    if not source_model.lecturer and tag_sets:
+        first_lec = (tag_sets[0].lecturer.value or "").strip()
+        if first_lec and first_lec.lower() not in ("unknown", "dr. lecturer a"):
+            source_model.lecturer = first_lec
+            source_model.meta = f"{source_model.exam_type} · {first_lec}"
+
     source_model.status = "needs_review" if any_low_confidence else "done"
     source_model.error_reason = None
     session.add(source_model)
@@ -314,7 +345,7 @@ async def ingest_source_batch_service(
     ctx = session.exec(
         select(ExamContextModel).where(ExamContextModel.workspace_id == workspace_id)
     ).first()
-    default_lecturer = ctx.lecturer if ctx and ctx.lecturer else "Dr. Lecturer A"
+    default_lecturer = ctx.lecturer if ctx and ctx.lecturer else ""
 
     known_topics = [
         ts.topic

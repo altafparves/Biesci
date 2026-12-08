@@ -57,6 +57,7 @@ export function SettingsView() {
   const [profileSaved, setProfileSaved] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [exportTarget, setExportTarget] = useState(ALL);
+  const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -109,27 +110,35 @@ export function SettingsView() {
 
   // F12: requests the portable ZIP from FastAPI and builds it in the browser only when offline.
   async function exportWorkspaces() {
+    if (exporting) return;
     const selected = exportTarget === ALL ? workspaces : workspaces.filter((w) => w.id === exportTarget);
+    setExporting(true);
     setExported(null);
     setExportError(null);
-    let blob: Blob;
     try {
-      blob = await exportWorkspaceZip(exportTarget);
-    } catch (cause) {
-      if (!isOffline(cause)) {
-        setExportError(errorMessage(cause));
-        return;
+      let blob: Blob;
+      try {
+        blob = await exportWorkspaceZip(exportTarget);
+      } catch (cause) {
+        if (!isOffline(cause)) {
+          setExportError(errorMessage(cause));
+          return;
+        }
+        const entries = selected.map((w) => ({ name: `workspaces/${slug(w.name)}.json`, content: JSON.stringify(w, null, 2) }));
+        blob = new Blob([createZip([{ name: "README.md", content: README }, ...entries])], { type: "application/zip" });
       }
-      const entries = selected.map((w) => ({ name: `workspaces/${slug(w.name)}.json`, content: JSON.stringify(w, null, 2) }));
-      blob = new Blob([createZip([{ name: "README.md", content: README }, ...entries])], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = exportTarget === ALL ? "biesci-export.zip" : `biesci-${slug(selected[0]?.name ?? "workspace")}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExported(`Exported ${selected.length} ${selected.length === 1 ? "workspace" : "workspaces"}.`);
+    } finally {
+      setExporting(false);
     }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = exportTarget === ALL ? "biesci-export.zip" : `biesci-${slug(selected[0]?.name ?? "workspace")}.zip`;
-    link.click();
-    URL.revokeObjectURL(url);
-    setExported(`Exported ${selected.length} ${selected.length === 1 ? "workspace" : "workspaces"}.`);
   }
 
   async function deleteAccount() {
@@ -239,10 +248,16 @@ export function SettingsView() {
             <button
               type="button"
               onClick={exportWorkspaces}
-              disabled={workspaces.length === 0}
-              className="rounded-full bg-brand px-6 py-2.5 text-[15px] text-white disabled:opacity-50"
+              disabled={workspaces.length === 0 || exporting}
+              className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-[15px] text-white disabled:opacity-50"
             >
-              Download ZIP
+              {exporting && (
+                <span
+                  aria-hidden
+                  className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"
+                />
+              )}
+              {exporting ? "Exporting…" : "Download ZIP"}
             </button>
             {exportError && (
               <span role="alert" className="text-[13px] text-[#b3392f]">

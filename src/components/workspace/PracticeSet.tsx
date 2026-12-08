@@ -31,16 +31,20 @@ function QuestionBody({
   question,
   revealed,
   selectedChoice,
+  draftAnswer,
   rating,
   onSelectChoice,
+  onChangeDraft,
   onReveal,
   onRate,
 }: {
   question: PracticeQuestion;
   revealed: boolean;
   selectedChoice?: string;
+  draftAnswer: string;
   rating: SelfReportRating;
   onSelectChoice: (choiceId: string) => void;
+  onChangeDraft: (text: string) => void;
   onReveal: () => void;
   onRate: (rating: SelfReportRating) => void;
 }) {
@@ -77,7 +81,7 @@ function QuestionBody({
         </table>
       )}
 
-      {question.choices && (
+      {question.choices && question.choices.length > 0 ? (
         <ul className="space-y-2">
           {question.choices.map((choice) => {
             const selected = selectedChoice === choice.id;
@@ -106,6 +110,17 @@ function QuestionBody({
             );
           })}
         </ul>
+      ) : (
+        <label className="block">
+          <span className="text-[11px] text-muted">Your answer</span>
+          <textarea
+            rows={4}
+            value={draftAnswer}
+            onChange={(e) => onChangeDraft(e.target.value)}
+            placeholder="Write your answer or solution steps before revealing the model answer…"
+            className="mt-1 block w-full rounded-xl border border-brand/30 bg-bg px-3.5 py-2.5 text-[14px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none"
+          />
+        </label>
       )}
 
       {revealed ? (
@@ -158,6 +173,7 @@ export function PracticeSet({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [choices, setChoices] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -211,8 +227,10 @@ export function PracticeSet({
                   question={q}
                   revealed={revealed.has(q.id)}
                   selectedChoice={choices[q.id]}
+                  draftAnswer={drafts[q.id] ?? ""}
                   rating={rating}
                   onSelectChoice={(choiceId) => setChoices((current) => ({ ...current, [q.id]: choiceId }))}
+                  onChangeDraft={(text) => setDrafts((current) => ({ ...current, [q.id]: text }))}
                   onReveal={() => setRevealed((current) => new Set(current).add(q.id))}
                   onRate={(next) => {
                     setRatings((current) => ({ ...current, [q.id]: next }));

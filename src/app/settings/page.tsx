@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Settings | Biesci" };
 export default function SettingsPage() {
   return (
     <div className="min-h-screen">
-      <TopNavbar />
+      <TopNavbar showSearch={false} />
       <SettingsView />
     </div>
   );

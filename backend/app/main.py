@@ -28,6 +28,12 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    if (
+        settings.app_env.lower() == "production"
+        and not settings.supabase_jwt_secret
+        and settings.jwt_secret_key == "biesci-dev-jwt-secret-key-change-in-production"
+    ):
+        raise RuntimeError("Production requires JWT_SECRET_KEY or SUPABASE_JWT_SECRET to be configured.")
     application = FastAPI(
         title="Biesci Exam Intelligence API",
         version="1.0.0",

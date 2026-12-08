@@ -196,7 +196,9 @@ class HeuristicAiEngine:
             q_type, type_conf = "Essay", 92
 
         year_val = str(filename_meta.get("year") or "2025")
-        lecturer_val = str(filename_meta.get("lecturer") or "Dr. Lecturer A")
+        lecturer_val = str(filename_meta.get("lecturer") or "").strip()
+        if not lecturer_val:
+            lecturer_val = "Unknown"
         course_short = course_name.split(" and ")[0].strip() or course_name
 
         return ClassifiedTagSet(
@@ -222,21 +224,18 @@ class HeuristicAiEngine:
         corpus_questions: list[str],
     ) -> list[GeneratedPracticeDraft]:
         active_topics = topics or (dossier or {}).get("topTopics") or ["Core Concepts"]
+        q_types = (dossier or {}).get("questionTypes") or []
+        mcq_pct = next((int(qt.get("percentage", 0)) for qt in q_types if qt.get("type") == "Multiple choice"), 34)
+        calc_pct = next((int(qt.get("percentage", 0)) for qt in q_types if qt.get("type") == "Calculation"), 33)
+        total_items = max(1, count)
+        mcq_target = round(total_items * mcq_pct / 100) if q_types else total_items // 3
+        calc_target = round(total_items * calc_pct / 100) if q_types else total_items // 3
+
         drafts: list[GeneratedPracticeDraft] = []
-        for idx in range(max(1, count)):
+        for idx in range(total_items):
             topic = active_topics[idx % len(active_topics)]
             q_label = f"Q{idx + 1}"
-            mod = idx % 3
-            if mod == 0:
-                drafts.append(
-                    GeneratedPracticeDraft(
-                        number_label=q_label,
-                        prompt=f"Explain the key trade-offs and core invariant behind {topic} in {course_name}.",
-                        topic=topic,
-                        model_answer=f"A complete answer defines the main invariant of {topic}, analyzes its time/space or structural trade-offs, and contrasts it with a baseline alternative.",
-                    )
-                )
-            elif mod == 1:
+            if idx < mcq_target:
                 drafts.append(
                     GeneratedPracticeDraft(
                         number_label=q_label,
@@ -251,7 +250,7 @@ class HeuristicAiEngine:
                         model_answer=f"Option B is correct: {topic} relies on structural invariants to guarantee correctness and efficiency.",
                     )
                 )
-            else:
+            elif idx < mcq_target + calc_target:
                 drafts.append(
                     GeneratedPracticeDraft(
                         number_label=q_label,
@@ -265,6 +264,15 @@ class HeuristicAiEngine:
                             ],
                         },
                         model_answer=f"Compare baseline vs. optimized {topic} across worst-case guarantees, memory footprint, and practical trade-offs.",
+                    )
+                )
+            else:
+                drafts.append(
+                    GeneratedPracticeDraft(
+                        number_label=q_label,
+                        prompt=f"Explain the key trade-offs and core invariant behind {topic} in {course_name}.",
+                        topic=topic,
+                        model_answer=f"A complete answer defines the main invariant of {topic}, analyzes its time/space or structural trade-offs, and contrasts it with a baseline alternative.",
                     )
                 )
         return drafts
