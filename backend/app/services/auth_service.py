@@ -83,11 +83,12 @@ def decode_token(token: str) -> dict:
             detail="Token has been revoked",
         )
     settings = get_settings()
-    secrets_to_try = [
-        s
-        for s in (settings.supabase_jwt_secret, settings.jwt_secret_key)
-        if s
-    ]
+    if settings.supabase_jwt_secret:
+        secrets_to_try = [settings.supabase_jwt_secret]
+        if settings.jwt_secret_key != "biesci-dev-jwt-secret-key-change-in-production":
+            secrets_to_try.append(settings.jwt_secret_key)
+    else:
+        secrets_to_try = [settings.jwt_secret_key]
     last_err: Optional[Exception] = None
     for secret in secrets_to_try:
         try:
@@ -150,6 +151,11 @@ def login_user_service(session: Session, body: LoginRequest) -> AuthTokenRespons
 
 def refresh_token_service(session: Session, refresh_token: str) -> AuthTokenResponse:
     claims = decode_token(refresh_token)
+    if claims.get("kind") != "refresh":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
     user_id = claims.get("sub")
     user = session.get(UserModel, user_id) if user_id else None
     if user is None:
@@ -167,6 +173,11 @@ def revoke_token(token: Optional[str]) -> None:
 
 def resolve_user_from_token(session: Session, token: str) -> UserModel:
     claims = decode_token(token)
+    if "kind" in claims and claims.get("kind") != "access":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid access token",
+        )
     user_id = str(claims.get("sub") or "")
     email = str(claims.get("email") or "").strip().lower()
     user = session.get(UserModel, user_id) if user_id else None
@@ -210,6 +221,11 @@ def get_optional_user(
 ) -> UserModel:
     if credentials is not None and credentials.credentials:
         return resolve_user_from_token(session, credentials.credentials)
+    if get_settings().app_env.lower() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Authorization Bearer token",
+        )
     # Look the demo account up by id only: falling back to "any user" would expose a real account.
     demo = session.get(UserModel, DEMO_USER_ID)
     if demo is None:

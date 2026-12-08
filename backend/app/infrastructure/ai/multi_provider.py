@@ -258,7 +258,7 @@ class MultiProviderAiAdapter:
                     course=_parse_tag("course", "Course", course_name),
                     topic=_parse_tag("topic", "Topic", known_topics[0] if known_topics else "General"),
                     year=_parse_tag("year", "Year", str(filename_meta.get("year") or "2025")),
-                    lecturer=_parse_tag("lecturer", "Lecturer", str(filename_meta.get("lecturer") or "Dr. Lecturer A")),
+                    lecturer=_parse_tag("lecturer", "Lecturer", str(filename_meta.get("lecturer") or "Unknown")),
                     type=_parse_tag("type", "Type", "Essay"),
                 )
             except Exception as exc:

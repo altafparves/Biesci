@@ -444,6 +444,15 @@ class InsightService:
                 .order_by(TopicStatModel.sort_order.asc())
             ).all()
         )
+        if not topic_rows and questions:
+            self.recompute_topic_map(workspace_id)
+            topic_rows = list(
+                self.session.exec(
+                    select(TopicStatModel)
+                    .where(TopicStatModel.workspace_id == workspace_id)
+                    .order_by(TopicStatModel.sort_order.asc())
+                ).all()
+            )
 
         self.session.exec(
             delete(PredictedQuestionModel).where(PredictedQuestionModel.workspace_id == workspace_id)
@@ -466,6 +475,9 @@ class InsightService:
         exam_type_label = (ctx.exam_type if ctx and ctx.exam_type else "Final").strip()
 
         dossier = self.get_lecturer_dossier(workspace_id, l_ctx) if l_ctx else None
+        if l_ctx and dossier is None and questions:
+            self.recompute_lecturer_dossiers(workspace_id)
+            dossier = self.get_lecturer_dossier(workspace_id, l_ctx)
         sig_set = {t.lower() for t in (dossier.signature_topics if dossier else [])}
         top_set = {t.lower() for t in (dossier.top_topics if dossier else [])}
 
