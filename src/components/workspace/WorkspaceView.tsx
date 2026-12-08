@@ -16,7 +16,7 @@ import { StudioPanel } from "./StudioPanel";
 
 const POLL_MS = 2500;
 const MAX_POLLS = 240; // gives up after about ten minutes
-const AUTO_INSIGHTS = ["topic-map", "lecturer-dossier", "exam-prediction"];
+const AUTO_INSIGHTS = ["topic-map", "lecturer-dossier"];
 
 export function WorkspaceView({
   ws: workspace,
