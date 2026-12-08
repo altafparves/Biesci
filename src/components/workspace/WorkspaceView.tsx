@@ -16,7 +16,7 @@ import { StudioPanel } from "./StudioPanel";
 
 const POLL_MS = 2500;
 const MAX_POLLS = 240; // gives up after about ten minutes
-const AUTO_INSIGHTS = ["topic-map", "lecturer-dossier", "exam-prediction"];
+const AUTO_INSIGHTS = ["topic-map", "lecturer-dossier"];
 
 export function WorkspaceView({
   ws: workspace,
@@ -82,13 +82,13 @@ export function WorkspaceView({
   const centerLoading = !hasInsights && working;
 
   return (
-    <main className="min-h-screen px-8 py-8 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
+    <main className="mx-auto min-h-screen w-full max-w-[1440px] px-6 py-6 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:px-8">
       <header className="mb-6 flex shrink-0 items-center gap-5">
         <Link href="/" className="rounded-full bg-surface px-5 py-2.5 text-[15px] shadow-sm">
           ← Home
         </Link>
-        <h1 className="font-serif text-[28px]">{workspace.name}</h1>
-        <div className="ml-auto">
+        <h1 className="min-w-0 truncate font-serif text-[28px]">{workspace.name}</h1>
+        <div className="ml-auto shrink-0">
           <AccountMenu />
         </div>
       </header>
@@ -97,8 +97,8 @@ export function WorkspaceView({
           Cannot reach the server. You are seeing data saved in this browser; changes will not be saved.
         </p>
       )}
-      <div className="grid min-h-0 flex-1 items-start gap-6 lg:grid-cols-[320px_1fr_320px] lg:items-stretch">
-        <div className="lg:h-full lg:overflow-y-auto lg:pr-1">
+      <div className="grid min-h-0 flex-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)_300px] lg:items-stretch">
+        <div className="min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1">
           <SourcesPanel ws={workspace} onRefresh={onRefresh} onUploadingChange={setUploading} locked={working} />
         </div>
         <div className="min-w-0 space-y-6 lg:h-full lg:overflow-y-auto lg:overflow-x-hidden lg:px-1">
@@ -126,7 +126,7 @@ export function WorkspaceView({
             </>
           )}
         </div>
-        <div className="lg:h-full lg:overflow-y-auto lg:pl-1">
+        <div className="min-w-0 lg:h-full lg:overflow-y-auto lg:pl-1">
           <StudioPanel ws={workspace} onRefresh={onRefresh} locked={working} />
         </div>
       </div>

@@ -5,7 +5,9 @@ export function EmptyWorkspaceState({ hasFiles = false }: { hasFiles?: boolean }
   function goToUpload() {
     const sources = document.getElementById("sources-panel");
     sources?.scrollIntoView({ behavior: "smooth", block: "start" });
-    sources?.querySelector<HTMLButtonElement>("[data-browse-files]")?.focus();
+    const browseBtn = sources?.querySelector<HTMLButtonElement>("[data-browse-files]");
+    browseBtn?.focus();
+    browseBtn?.click();
   }
 
   // Papers are in but nothing was generated (all failed, or generation was skipped by the plan).
@@ -30,7 +32,11 @@ export function EmptyWorkspaceState({ hasFiles = false }: { hasFiles?: boolean }
         Upload your past exam papers and Biesci will build your topic map, lecturer profile, exam prediction and
         practice set.
       </p>
-      <button type="button" onClick={goToUpload} className="mt-6 rounded-full bg-brand px-6 py-2.5 text-[15px] text-white">
+      <button
+        type="button"
+        onClick={goToUpload}
+        className="mt-6 cursor-pointer rounded-full bg-brand px-6 py-2.5 text-[15px] text-white transition hover:bg-brand-deep"
+      >
         Upload past exams
       </button>
     </section>

@@ -81,7 +81,7 @@ export function StudioPanel({
   }
 
   return (
-    <aside className="rounded-[28px] bg-surface p-6 shadow-sm">
+    <aside className="rounded-[28px] bg-surface p-5 shadow-sm">
       <h2 className="text-[22px]">Studio</h2>
       <p className="text-[11px] text-muted">
         {!hasFiles

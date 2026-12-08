@@ -42,7 +42,7 @@ export interface ExamContext {
 
 // The questions of one topic that came from one exam type and one lecturer (used by the F6 filters).
 export interface TopicSlice {
-  examType: "Final" | "Midterm";
+  examType: "Final" | "Midterm" | "Quiz";
   lecturer: string;
   counts: Record<number, number>;
 }
