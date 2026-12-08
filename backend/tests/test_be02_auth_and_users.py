@@ -92,7 +92,14 @@ def test_users_me_get_patch_and_delete_account(client):
     # Without token, falls back seamlessly to seeded demo user for prototype ergonomics
     get_res = client.get("/api/v1/users/me")
     assert get_res.status_code == 200
-    assert get_res.json()["email"] == "deva@example.com"
+    assert get_res.json()["email"] == "altaface@mail.com"
+
+    # Passwordless login for demo account is disabled
+    bad_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "altaface@mail.com", "password": ""},
+    )
+    assert bad_login.status_code == 401
 
     # Register dedicated user, create workspace, update profile, then delete account
     reg = client.post(

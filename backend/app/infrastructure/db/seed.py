@@ -99,13 +99,15 @@ def seed_initial_data(session: Session) -> None:
 
     now = datetime.now(timezone.utc)
 
+    from app.services.auth_service import hash_password
+
     demo_user = UserModel(
         id="user-deva-demo",
-        email="deva@example.com",
-        password_hash="",
-        full_name="Deva Zukananda",
+        email="altaface@mail.com",
+        password_hash=hash_password("biesci123"),
+        full_name="Altaf Ace",
         institution="DTETI UGM",
-        plan=normalize_plan(get_settings().demo_plan),
+        plan="ace",
     )
     session.add(demo_user)
     session.flush()
@@ -544,15 +546,71 @@ def seed_initial_data(session: Session) -> None:
 
 
 
+def seed_demo_tier_accounts(session: Session) -> None:
+    """Idempotently ensures the 3 tier demo accounts exist with password auth and expected plans."""
+    from app.services.auth_service import hash_password
+
+    demo_pw = hash_password("biesci123")
+    changed = False
+
+    deva = session.get(UserModel, "user-deva-demo")
+    if deva is not None:
+        if deva.email == "deva@example.com":
+            deva.email = "altaface@mail.com"
+            changed = True
+        if not deva.password_hash:
+            deva.password_hash = demo_pw
+            changed = True
+        if deva.plan != "ace":
+            deva.plan = "ace"
+            changed = True
+        if changed:
+            session.add(deva)
+
+    tier_accounts = [
+        ("user-deva-demo", "altaface@mail.com", "Altaf Ace", "ace"),
+        ("user-deva-cram", "devacram@mail.com", "Deva Cram", "cram"),
+        ("user-free-demo", "freeaccount@mail.com", "Free Account", "free"),
+    ]
+    for uid, email, full_name, plan in tier_accounts:
+        existing = session.exec(select(UserModel).where(UserModel.email == email)).first()
+        if existing is None:
+            session.add(
+                UserModel(
+                    id=uid,
+                    email=email,
+                    password_hash=demo_pw,
+                    full_name=full_name,
+                    institution="DTETI UGM",
+                    plan=plan,
+                )
+            )
+            changed = True
+        else:
+            if not existing.password_hash:
+                existing.password_hash = demo_pw
+                changed = True
+            if existing.plan != plan:
+                existing.plan = plan
+                changed = True
+            session.add(existing)
+
+    if changed:
+        session.commit()
+
+
 def apply_demo_plans(session: Session) -> None:
-    """Puts the demo user and DEMO_PLAN_EMAILS on DEMO_PLAN (default "ace"); everybody else keeps their plan."""
+    """Ensures the 3 demo tier accounts exist and applies DEMO_PLAN_EMAILS if configured."""
+    seed_demo_tier_accounts(session)
     settings = get_settings()
     plan = normalize_plan(settings.demo_plan)
     emails = {e.strip().lower() for e in settings.demo_plan_emails.split(",") if e.strip()}
+    if not emails:
+        return
     users = session.exec(select(UserModel)).all()
     changed = False
     for user in users:
-        if (user.id == "user-deva-demo" or user.email.lower() in emails) and user.plan != plan:
+        if user.email.lower() in emails and user.plan != plan:
             user.plan = plan
             session.add(user)
             changed = True

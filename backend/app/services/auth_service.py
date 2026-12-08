@@ -138,10 +138,7 @@ def login_user_service(session: Session, body: LoginRequest) -> AuthTokenRespons
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    # Only the seeded demo account may sign in without a password; accounts bridged from
-    # Supabase have no local hash and must not accept an arbitrary password.
-    passwordless_demo = user.id == DEMO_USER_ID and not user.password_hash
-    if not passwordless_demo and not verify_password(body.password, user.password_hash):
+    if not verify_password(body.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
@@ -230,14 +227,15 @@ def get_optional_user(
     demo = session.get(UserModel, DEMO_USER_ID)
     if demo is None:
         email_taken = session.exec(
-            select(UserModel).where(UserModel.email == "deva@example.com")
+            select(UserModel).where(UserModel.email == "altaface@mail.com")
         ).first()
         demo = UserModel(
             id=DEMO_USER_ID,
-            email="demo@biesci.local" if email_taken else "deva@example.com",
-            full_name="Deva Zukananda",
+            email="demo@biesci.local" if email_taken else "altaface@mail.com",
+            password_hash=hash_password("biesci123"),
+            full_name="Altaf Ace",
             institution="DTETI UGM",
-            plan=normalize_plan(get_settings().demo_plan),
+            plan="ace",
         )
         session.add(demo)
         session.commit()
