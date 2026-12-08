@@ -141,14 +141,14 @@ function FileRow({
 }) {
   const pending = file.status === "needs_review" ? (file.reviewQuestions ?? []).filter((q) => !q.confirmed) : [];
   return (
-    <li className="rounded-xl bg-surface p-3 shadow-sm">
+    <li className="overflow-hidden rounded-xl bg-surface p-3 shadow-sm">
       <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-bg text-brand">▤</span>
-        <span className="flex-1">
-          <span className="block text-[15px]">{file.name}</span>
-          <span className="block text-[11px] text-muted">{file.meta}</span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg text-brand">▤</span>
+        <span className="min-w-0 flex-1">
+          <span title={file.name} className="block truncate text-[15px]">{file.name}</span>
+          <span title={file.meta} className="block truncate text-[11px] text-muted">{file.meta}</span>
           {file.status === "failed" && (
-            <span className="block text-[11px] text-[#b3392f]">
+            <span className="block truncate text-[11px] text-[#b3392f]">
               {file.errorReason ?? "Could not read this file"}.{" "}
               <button type="button" className="underline">
                 Retry
@@ -192,6 +192,7 @@ export function SourcesPanel({
   const [dragging, setDragging] = useState(false);
   const [context, setContext] = useState<ExamContext>(ws.context);
   const [dirty, setDirty] = useState(false);
+  const [savingContext, setSavingContext] = useState(false);
   const [uploading, setUploading] = useState<{ id: number; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -306,6 +307,8 @@ export function SourcesPanel({
   };
 
   async function saveContext() {
+    if (savingContext || locked) return;
+    setSavingContext(true);
     setError(null);
     try {
       setContext(await saveExamContext(ws.id, context));
@@ -313,6 +316,8 @@ export function SourcesPanel({
       await onRefresh();
     } catch (cause) {
       setError(`Exam context: ${errorMessage(cause)}`);
+    } finally {
+      setSavingContext(false);
     }
   }
 
@@ -333,9 +338,20 @@ export function SourcesPanel({
             isOpen ? "border-transparent bg-bg" : "border-brand/40 bg-surface"
           }`}
         >
-          <span className="text-xs">{isOpen ? "⌄" : "›"}</span>
-          <span className="flex-1">{y}</span>
-          <span className="text-[11px] text-muted">{yearFiles.length} files</span>
+          <svg
+            aria-hidden
+            viewBox="0 0 20 20"
+            className={`h-4 w-4 shrink-0 text-muted transition-transform ${isOpen ? "rotate-90" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m7.5 5 5 5-5 5" />
+          </svg>
+          <span className="min-w-0 flex-1 truncate">{y}</span>
+          <span className="shrink-0 text-[11px] text-muted">{yearFiles.length} files</span>
         </button>
         {isOpen && (
           <ul className="mt-2 space-y-2">
@@ -516,15 +532,29 @@ export function SourcesPanel({
 
         <label className="mt-3 block text-[11px] text-muted">
           Exam type
-          <select
-            value={context.examType}
-            onChange={(e) => changeContext("examType", e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-brand/40 bg-surface px-3 py-2 text-[15px] text-ink"
-          >
-            {EXAM_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+          <div className="relative mt-1">
+            <select
+              value={context.examType}
+              onChange={(e) => changeContext("examType", e.target.value)}
+              className="block w-full cursor-pointer appearance-none rounded-lg border border-brand/40 bg-surface py-2 pl-3 pr-9 text-[15px] text-ink outline-none transition focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25"
+            >
+              {EXAM_TYPES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m5 7.5 5 5 5-5" />
+            </svg>
+          </div>
         </label>
 
         <label className="mt-3 block text-[11px] text-muted">
@@ -540,6 +570,7 @@ export function SourcesPanel({
           Exam date
           <input
             type="date"
+            min={new Date().toISOString().split("T")[0]}
             value={context.date}
             onChange={(e) => changeContext("date", e.target.value)}
             className="mt-1 block w-full rounded-lg border border-brand/40 bg-surface px-3 py-2 text-[15px] text-ink"
@@ -558,10 +589,11 @@ export function SourcesPanel({
 
         <button
           type="submit"
-          disabled={locked}
-          className="mt-4 w-full rounded-full bg-brand px-4 py-2.5 text-[15px] text-white disabled:cursor-not-allowed disabled:bg-skeleton disabled:text-disabled"
+          disabled={locked || savingContext}
+          className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[15px] text-white transition hover:bg-brand-deep active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-skeleton disabled:text-disabled disabled:hover:bg-skeleton"
         >
-          {locked ? "Available once processing finishes" : "Save context"}
+          {savingContext && <Spinner className="h-4 w-4 border-white border-t-transparent" />}
+          {locked ? "Available once processing finishes" : savingContext ? "Saving…" : "Save context"}
         </button>
       </form>
     </aside>
