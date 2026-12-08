@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Mono, Instrument_Sans, Instrument_Serif } from "next/font/google";
+import { UpgradeToast } from "@/components/UpgradeToast";
 import "./globals.css";
 
 const sans = Instrument_Sans({
@@ -32,7 +33,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${sans.variable} ${serif.variable} ${mono.variable} h-full antialiased`}
       suppressHydrationWarning // data-authed is set before React loads
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <UpgradeToast />
+      </body>
     </html>
   );
 }

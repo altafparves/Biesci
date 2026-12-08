@@ -19,9 +19,11 @@ const tools = [
 export function StudioPanel({
   ws,
   onRefresh,
+  locked = false,
 }: {
   ws: Workspace;
   onRefresh: () => Promise<void>;
+  locked?: boolean; // papers are still being uploaded, read or turned into insights
 }) {
   const hasFiles = ws.files.length > 0;
   const [promptDismissed, setPromptDismissed] = useState(false);
@@ -37,7 +39,7 @@ export function StudioPanel({
   const suggested = [...new Set([...ws.topicMap.slice(0, MAX_SUGGESTED_TOPICS).map((row) => row.topic), ...added])];
 
   async function generate(key: string) {
-    if (!hasFiles || anyBusy) return;
+    if (!hasFiles || locked || anyBusy) return;
     setGenerating((current) => ({ ...current, [key]: true }));
     setError(null);
     try {
@@ -82,11 +84,15 @@ export function StudioPanel({
     <aside className="rounded-[28px] bg-surface p-6 shadow-sm">
       <h2 className="text-[22px]">Studio</h2>
       <p className="text-[11px] text-muted">
-        {hasFiles ? "Generate insights on demand." : "Upload papers to unlock the generators."}
+        {!hasFiles
+          ? "Upload papers to unlock the generators."
+          : locked
+            ? "Available once your papers are processed."
+            : "Regenerate insights on demand."}
       </p>
 
       {/* F5: shown after an upload until the user sets the exam context or skips it */}
-      {hasFiles && !promptDismissed && (
+      {hasFiles && !locked && !promptDismissed && (
         <div className="mt-4 rounded-2xl bg-warn-bg p-4">
           <p className="text-[11px] tracking-wide text-[#8a6d00]">UPLOAD COMPLETE</p>
           <p className="mt-1 text-[15px]">Which exam are you studying for?</p>
@@ -121,7 +127,7 @@ export function StudioPanel({
             <li key={t.key}>
               <button
                 type="button"
-                disabled={!hasFiles || anyBusy}
+                disabled={!hasFiles || locked || anyBusy}
                 onClick={() => generate(t.key)}
                 className="flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -129,7 +135,7 @@ export function StudioPanel({
                 <span className="flex-1">
                   <span className="block text-[15px]">{t.title}</span>
                   <span className={`block text-[11px] ${busy ? "text-brand" : "text-muted"}`}>
-                    {hasFiles ? t.sub : "Upload papers to unlock the generators."}
+                    {hasFiles ? (locked && !busy ? "Waiting for processing…" : t.sub) : "Upload papers to unlock the generators."}
                   </span>
                 </span>
                 <span
@@ -222,7 +228,7 @@ export function StudioPanel({
 
         <button
           type="button"
-          disabled={!hasFiles || anyBusy}
+          disabled={!hasFiles || locked || anyBusy}
           onClick={() => generate("practice-set")}
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[15px] text-white disabled:cursor-not-allowed disabled:opacity-60"
         >

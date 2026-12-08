@@ -1,4 +1,4 @@
-export type FileStatus = "done" | "needs_review" | "failed";
+export type FileStatus = "processing" | "done" | "needs_review" | "failed";
 
 // F4: one metadata tag on an extracted question, with the model's confidence (0-100).
 export interface QuestionTag {
@@ -121,4 +121,5 @@ export interface UserProfile {
   name: string;
   email: string;
   program: string;
+  plan: string;
 }

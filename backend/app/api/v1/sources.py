@@ -1,8 +1,11 @@
 from typing import Any, Optional
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
 from app.api.deps import require_workspace_access
 from sqlmodel import Session
+from app.infrastructure.db.models import UserModel
 from app.infrastructure.db.session import get_session
+from app.services.auth_service import get_optional_user
+from app.services.plans import check_source_upload
 from app.schemas.domain import CamelModel, ExamFile
 from app.services.ingestion_service import (
     delete_source_service,
@@ -35,7 +38,9 @@ MAX_UPLOAD_BATCH_FILES = 20
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 async def upload_sources(
     workspace_id: str,
+    background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
+    user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     if len(files) > MAX_UPLOAD_BATCH_FILES:
@@ -43,6 +48,7 @@ async def upload_sources(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Too many files in one upload (max {MAX_UPLOAD_BATCH_FILES}).",
         )
+    check_source_upload(session, user, workspace_id, len(files))
     file_payloads: list[tuple[str, str, bytes]] = []
     for upload in files:
         content = await upload.read(MAX_UPLOAD_FILE_BYTES + 1)
@@ -54,11 +60,13 @@ async def upload_sources(
         file_payloads.append(
             (upload.filename or "exam.pdf", upload.content_type or "application/octet-stream", content)
         )
-    return await ingest_source_batch_service(
+    result = await ingest_source_batch_service(
         session,
         workspace_id=workspace_id,
         files=file_payloads,
     )
+    background_tasks.add_task(result.pop("_work"))  # OCR and tagging run after the response is sent
+    return result
 
 
 @router.get("")

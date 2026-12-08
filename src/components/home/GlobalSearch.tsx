@@ -51,17 +51,26 @@ export function GlobalSearch() {
       }}
       onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
     >
-      <label className="flex items-center gap-3 rounded-full bg-surface px-5 py-3 shadow-sm">
-        <span aria-hidden className="text-muted">
-          ⌕
-        </span>
+      <label className="flex items-center gap-3 rounded-full bg-surface px-5 py-3.5 shadow-sm">
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="h-6 w-6 shrink-0 text-brand"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        >
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.5 15.5 5 5" />
+        </svg>
         <input
           type="search"
           value={query}
           onChange={(e) => runSearch(e.target.value)}
           placeholder="Search questions and insights across all workspaces"
           aria-label="Search questions and insights across all workspaces"
-          className="w-full bg-transparent text-[15px] outline-none placeholder:text-muted"
+          className="w-full bg-transparent text-[16px] outline-none placeholder:text-muted"
         />
       </label>
 

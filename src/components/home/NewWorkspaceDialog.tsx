@@ -17,8 +17,8 @@ export function NewWorkspaceDialog({
   onCreate: (name: string, files: File[]) => void;
 }) {
   const [name, setName] = useState(DEFAULT_NAME);
-  const [titleTouched, setTitleTouched] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [nameEdited, setNameEdited] = useState(false); // once the user types, the name is theirs
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -29,14 +29,12 @@ export function NewWorkspaceDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // US1 AC1: the first file fills in the course name while it is still "Untitled" and untouched by the user.
+  // US1 AC1: the first file fills in the course name, unless the user already typed one.
   function addFiles(list: FileList | null) {
     const accepted = Array.from(list ?? []).filter((f) => isAcceptedFile(f.name));
     if (accepted.length === 0) return;
+    if (!nameEdited && files.length === 0) setName(courseNameFromFile(accepted[0].name));
     setFiles((current) => [...current, ...accepted]);
-    if (!titleTouched && (name.trim() === "" || name.trim() === DEFAULT_NAME)) {
-      setName(courseNameFromFile(accepted[0].name));
-    }
   }
 
   return (
@@ -71,8 +69,8 @@ export function NewWorkspaceDialog({
           <input
             value={name}
             onChange={(e) => {
-              setTitleTouched(true);
               setName(e.target.value);
+              setNameEdited(true);
             }}
             autoFocus
             className="mt-1 block w-full rounded-xl border border-brand/40 bg-surface px-4 py-3 text-[17px] normal-case tracking-normal text-ink"
@@ -144,7 +142,7 @@ export function NewWorkspaceDialog({
             disabled={busy}
             className="rounded-full bg-brand px-5 py-2.5 text-[15px] text-white disabled:opacity-60"
           >
-            {busy ? (files.length > 0 ? "Creating and uploading…" : "Creating…") : "Create workspace"}
+            {busy ? "Creating…" : "Create workspace"}
           </button>
         </div>
       </form>

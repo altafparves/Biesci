@@ -16,7 +16,7 @@ const chipShadow = "shadow-lg shadow-night/15 !px-4 !py-2 !text-sm";
 
 export function Hero() {
   return (
-    <section aria-labelledby="hero-heading" className="relative mx-auto max-w-[1440px] px-6 py-8 xl:h-[760px] xl:py-0">
+    <section aria-labelledby="hero-heading" className="relative mx-auto max-w-[1440px] px-6 py-6 xl:h-[680px] xl:py-0">
       {/* Below xl there is no room beside the headline, so two cards sit above it. */}
       <div aria-hidden className="relative mx-auto mb-6 h-[190px] max-w-[342px] xl:hidden">
         <PaperCard {...PDF} rotation={6} className="absolute left-0 top-4 h-[168px] w-[46%]" />
@@ -36,7 +36,7 @@ export function Hero() {
         </Chip>
       </div>
 
-      <div className="relative flex flex-col items-center gap-6 text-center xl:pt-[217px]">
+      <div data-reveal="out" className="relative flex flex-col items-center gap-6 text-center xl:pt-[190px]">
         <Chip variant="subtle">Exam season mode</Chip>
         <h1
           id="hero-heading"

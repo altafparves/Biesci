@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from sqlmodel import Session, select
+from app.config import get_settings
+from app.services.plans import normalize_plan
 from app.infrastructure.db.models import (
     ExamContextModel,
     LecturerDossierModel,
@@ -103,6 +105,7 @@ def seed_initial_data(session: Session) -> None:
         password_hash="",
         full_name="Deva Zukananda",
         institution="DTETI UGM",
+        plan=normalize_plan(get_settings().demo_plan),
     )
     session.add(demo_user)
     session.flush()
@@ -539,3 +542,19 @@ def seed_initial_data(session: Session) -> None:
 
     session.commit()
 
+
+
+def apply_demo_plans(session: Session) -> None:
+    """Puts the demo user and DEMO_PLAN_EMAILS on DEMO_PLAN (default "ace"); everybody else keeps their plan."""
+    settings = get_settings()
+    plan = normalize_plan(settings.demo_plan)
+    emails = {e.strip().lower() for e in settings.demo_plan_emails.split(",") if e.strip()}
+    users = session.exec(select(UserModel)).all()
+    changed = False
+    for user in users:
+        if (user.id == "user-deva-demo" or user.email.lower() in emails) and user.plan != plan:
+            user.plan = plan
+            session.add(user)
+            changed = True
+    if changed:
+        session.commit()

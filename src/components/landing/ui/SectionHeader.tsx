@@ -9,7 +9,7 @@ export function SectionHeader({
   className?: string;
 }) {
   return (
-    <header className={`flex flex-col gap-4 ${className}`}>
+    <header data-reveal="in" className={`flex flex-col gap-4 ${className}`}>
       <p className="text-[11px] uppercase leading-[14px] text-brand-deep">{eyebrow}</p>
       <h2 className="font-serif text-[44px] leading-[48px] tracking-[-0.015em] lg:text-[64px] lg:leading-[64px]">
         {heading}

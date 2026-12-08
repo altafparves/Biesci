@@ -7,6 +7,7 @@ from app.api.v1.exam_context import router as exam_context_router
 from app.api.v1.export import router as export_router
 from app.api.v1.hub import router as hub_router
 from app.api.v1.insights import router as insights_router
+from app.api.v1.plans import router as plans_router
 from app.api.v1.practice_sets import router as practice_sets_router
 from app.api.v1.questions import router as questions_router
 from app.api.v1.search import router as search_router
@@ -14,7 +15,7 @@ from app.api.v1.sources import router as sources_router
 from app.api.v1.users import router as users_router
 from app.api.v1.workspaces import router as workspaces_router
 from app.config import get_settings
-from app.infrastructure.db.seed import seed_initial_data
+from app.infrastructure.db.seed import apply_demo_plans, seed_initial_data
 from app.infrastructure.db.session import get_engine, init_db
 
 
@@ -23,6 +24,7 @@ async def lifespan(_app: FastAPI):
     init_db()
     with Session(get_engine()) as session:
         seed_initial_data(session)
+        apply_demo_plans(session)
     yield
 
 
@@ -60,6 +62,7 @@ def create_app() -> FastAPI:
         }
 
     application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(plans_router, prefix="/api/v1")
     application.include_router(users_router, prefix="/api/v1")
     application.include_router(workspaces_router, prefix="/api/v1")
     application.include_router(exam_context_router, prefix="/api/v1")

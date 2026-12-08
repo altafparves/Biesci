@@ -11,6 +11,7 @@ import {
   isOffline,
   updateUserProfile,
 } from "@/lib/api";
+import { PlanBadge } from "@/components/PlanBadge";
 import { GUEST, useSessionKey } from "@/lib/session";
 import type { UserProfile } from "@/lib/types";
 import { useWorkspaceList } from "@/lib/useWorkspaceList";
@@ -44,7 +45,7 @@ function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "workspace";
 }
 
-const EMPTY_PROFILE: UserProfile = { name: "", email: "", program: "" };
+const EMPTY_PROFILE: UserProfile = { name: "", email: "", program: "", plan: "free" };
 
 export function SettingsView() {
   const router = useRouter();
@@ -161,7 +162,15 @@ export function SettingsView() {
       <h1 className="font-serif text-[40px] leading-tight">Settings</h1>
 
       <section className="mt-6 rounded-[28px] bg-surface p-6 shadow-sm">
-        <h2 className="text-[22px]">Profile</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[22px]">Profile</h2>
+          {profileReady && (
+            <Link href="/pricing" className="flex items-center gap-2 text-[13px] text-muted hover:text-ink">
+              <PlanBadge plan={profile.plan} />
+              View plans
+            </Link>
+          )}
+        </div>
         {session === GUEST ? (
           <p className="mt-3 text-[15px] text-muted">
             <Link href="/login" className="text-brand underline">
@@ -228,28 +237,43 @@ export function SettingsView() {
           <p className="text-[13px] text-muted">
             Download your workspaces as a portable archive with a README that describes the data.
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <select
-              aria-label="Workspace to export"
-              value={exportTarget}
-              onChange={(e) => {
-                setExportTarget(e.target.value);
-                setExported(null);
-              }}
-              className="rounded-full border border-brand/40 bg-surface px-4 py-2.5 text-[15px]"
-            >
-              <option value={ALL}>All workspaces</option>
-              {workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
+          <div className="mt-3 flex flex-wrap items-stretch gap-3">
+            <div className="relative min-w-[14rem]">
+              <select
+                aria-label="Workspace to export"
+                value={exportTarget}
+                disabled={workspaces.length === 0}
+                onChange={(e) => {
+                  setExportTarget(e.target.value);
+                  setExported(null);
+                }}
+                className="h-11 w-full cursor-pointer appearance-none rounded-full border border-brand/40 bg-surface pl-5 pr-11 text-[15px] text-ink outline-none transition hover:border-brand focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:border-line disabled:bg-skeleton disabled:text-disabled"
+              >
+                <option value={ALL}>All workspaces</option>
+                {workspaces.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+              <svg
+                aria-hidden
+                viewBox="0 0 20 20"
+                className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-brand"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m5 7.5 5 5 5-5" />
+              </svg>
+            </div>
             <button
               type="button"
               onClick={exportWorkspaces}
               disabled={workspaces.length === 0 || exporting}
-              className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-[15px] text-white disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-[15px] text-white outline-none transition hover:bg-brand-deep focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-skeleton disabled:text-disabled disabled:hover:bg-skeleton"
             >
               {exporting && (
                 <span
@@ -259,17 +283,18 @@ export function SettingsView() {
               )}
               {exporting ? "Exporting…" : "Download ZIP"}
             </button>
-            {exportError && (
-              <span role="alert" className="text-[13px] text-[#b3392f]">
-                {exportError}
-              </span>
-            )}
-            {exported && (
-              <span role="status" className="text-[13px] text-[#1f7a46]">
-                {exported}
-              </span>
-            )}
           </div>
+          {workspaces.length === 0 && <p className="mt-2 text-[13px] text-muted">You have no workspaces to export yet.</p>}
+          {exportError && (
+            <p role="alert" className="mt-2 text-[13px] text-[#b3392f]">
+              {exportError}
+            </p>
+          )}
+          {exported && (
+            <p role="status" className="mt-2 text-[13px] text-[#1f7a46]">
+              {exported}
+            </p>
+          )}
         </div>
 
         <div className="mt-8 border-t border-line/60 pt-6">

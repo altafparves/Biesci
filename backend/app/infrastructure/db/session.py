@@ -2,7 +2,7 @@ from collections.abc import Generator
 import os
 from pathlib import Path
 from typing import Optional
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 from app.config import get_settings
@@ -68,9 +68,30 @@ def reset_engine_for_tests(sqlite_url: str) -> Engine:
     return _engine
 
 
+# Columns added after the first release; create_all() never alters existing tables.
+_ADDED_COLUMNS = (
+    ("users", "plan", "VARCHAR NOT NULL DEFAULT 'free'"),
+    ("users", "practice_month", "VARCHAR NOT NULL DEFAULT ''"),
+    ("users", "practice_used", "INTEGER NOT NULL DEFAULT 0"),
+    ("workspaces", "prediction_runs", "INTEGER NOT NULL DEFAULT 0"),
+)
+
+
+def add_missing_columns(engine: Engine) -> None:
+    inspector = inspect(engine)
+    for table, column, ddl in _ADDED_COLUMNS:
+        if table not in inspector.get_table_names():
+            continue
+        if column in {c["name"] for c in inspector.get_columns(table)}:
+            continue
+        with engine.begin() as conn:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+
+
 def init_db() -> None:
     engine = get_engine()
     SQLModel.metadata.create_all(engine)
+    add_missing_columns(engine)
 
 
 def get_session() -> Generator[Session, None, None]:
