@@ -141,22 +141,26 @@ function FileRow({
 }) {
   const pending = file.status === "needs_review" ? (file.reviewQuestions ?? []).filter((q) => !q.confirmed) : [];
   return (
-    <li className="overflow-hidden rounded-xl bg-surface p-3 shadow-sm">
-      <div className="flex items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg text-brand">▤</span>
-        <span className="min-w-0 flex-1">
-          <span title={file.name} className="block truncate text-[15px]">{file.name}</span>
-          <span title={file.meta} className="block truncate text-[11px] text-muted">{file.meta}</span>
+    <li className="overflow-hidden rounded-xl bg-surface p-2.5 shadow-sm">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-bg text-brand">▤</span>
+        <div className="min-w-0 flex-1">
+          <p title={file.name} className="truncate text-[13px] font-medium leading-tight">
+            {file.name}
+          </p>
+          <p title={file.meta} className="mt-0.5 truncate text-[11px] text-muted">
+            {file.meta}
+          </p>
           {file.status === "failed" && (
-            <span className="block truncate text-[11px] text-[#b3392f]">
+            <p className="truncate text-[11px] text-[#b3392f]">
               {file.errorReason ?? "Could not read this file"}.{" "}
               <button type="button" className="underline">
                 Retry
               </button>
-            </span>
+            </p>
           )}
-        </span>
-        <Pill className={`inline-flex items-center gap-1.5 ${statusStyle[file.status]}`}>
+        </div>
+        <Pill className={`inline-flex shrink-0 items-center gap-1 ${statusStyle[file.status]}`}>
           {file.status === "processing" && <Spinner className="h-3 w-3" />}
           {statusLabel[file.status]}
         </Pill>
@@ -370,7 +374,7 @@ export function SourcesPanel({
   }
 
   return (
-    <aside id="sources-panel" className="rounded-[28px] bg-surface p-6 shadow-sm">
+    <aside id="sources-panel" className="rounded-[28px] bg-surface p-5 shadow-sm">
       <div className="flex items-center justify-between">
         <h2 className="text-[22px]">Sources</h2>
         <Pill className="bg-bg text-muted">{files.length} files</Pill>
@@ -393,9 +397,9 @@ export function SourcesPanel({
           locked ? "cursor-not-allowed border-line bg-bg opacity-60" : "border-brand"
         } ${dragging ? "bg-accent/30" : "bg-bg"}`}
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl">+</span>
-        <span className="min-w-[10rem] flex-1">
-          <span className="block text-[15px]">Drag and drop exam papers</span>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-lg">+</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] leading-snug">Drag and drop exam papers</span>
           <span className="block text-[11px] text-muted">
             {locked ? "Wait until your papers are processed" : "PDF, JPG, PNG or HEIC"}
           </span>
