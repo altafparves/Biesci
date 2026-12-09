@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import re
-from typing import Optional
+from typing import Any, Optional
 import uuid
 from sqlmodel import Session, delete, or_, select
 from app.infrastructure.db.models import (
@@ -80,6 +80,45 @@ def infer_course_name_from_filenames(file_names: list[str]) -> str:
 def slugify_workspace_id(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "workspace"
     return f"{slug}-{uuid.uuid4().hex[:6]}"
+
+
+def safe_practice_table(raw: Any) -> Optional[PracticeTable]:
+    """Coerce stored LLM table JSON into a valid PracticeTable, returning None if malformed."""
+    if not isinstance(raw, dict):
+        return None
+    headers_raw = raw.get("headers") or raw.get("columns")
+    rows_raw = raw.get("rows")
+    if not isinstance(headers_raw, list) or not isinstance(rows_raw, list):
+        return None
+    try:
+        headers = [str(h) for h in headers_raw]
+        rows = [[str(cell) if cell is not None else "" for cell in row] for row in rows_raw if isinstance(row, list)]
+        return PracticeTable(headers=headers, rows=rows)
+    except Exception:
+        return None
+
+
+def safe_practice_choices(raw: Any) -> Optional[list[PracticeChoice]]:
+    """Coerce stored LLM choices JSON into valid PracticeChoice items, skipping malformed entries."""
+    if not isinstance(raw, list) or not raw:
+        return None
+    choices: list[PracticeChoice] = []
+    for idx, item in enumerate(raw):
+        if isinstance(item, dict):
+            cid = str(item.get("id") or chr(97 + idx))
+            text = str(item.get("text") or "").strip()
+            is_correct = item.get("isCorrect") if "isCorrect" in item else item.get("is_correct")
+            if text:
+                choices.append(
+                    PracticeChoice(
+                        id=cid,
+                        text=text,
+                        is_correct=bool(is_correct) if is_correct is not None else None,
+                    )
+                )
+        elif isinstance(item, str) and item.strip():
+            choices.append(PracticeChoice(id=chr(97 + idx), text=item.strip(), is_correct=None))
+    return choices or None
 
 
 def hydrate_question_dto(session: Session, q: QuestionModel) -> ExtractedQuestion:
@@ -252,8 +291,8 @@ def hydrate_workspace(session: Session, ws_model: WorkspaceModel) -> Workspace:
             prompt=pi.prompt,
             topic=pi.topic,
             figure_label=pi.figure_label,
-            table=PracticeTable(**pi.table_data) if pi.table_data else None,
-            choices=[PracticeChoice(**c) for c in pi.choices_data] if pi.choices_data else None,
+            table=safe_practice_table(pi.table_data),
+            choices=safe_practice_choices(pi.choices_data),
             model_answer=pi.model_answer,
             rating=pi.rating,  # type: ignore[arg-type]
         )

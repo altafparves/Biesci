@@ -18,11 +18,10 @@ from app.infrastructure.db.models import (
     WorkspaceModel,
 )
 from app.schemas.domain import (
-    PracticeChoice,
     PracticeQuestion,
-    PracticeTable,
     SelfReportRating,
 )
+from app.services.workspace_service import safe_practice_choices, safe_practice_table
 from app.schemas.practice import (
     GeneratePracticeSetRequest,
     PracticeAnswerResponse,
@@ -39,8 +38,8 @@ def _to_practice_question(pi: PracticeItemModel) -> PracticeQuestion:
         prompt=pi.prompt,
         topic=pi.topic,
         figure_label=pi.figure_label,
-        table=PracticeTable(**pi.table_data) if pi.table_data else None,
-        choices=[PracticeChoice(**c) for c in pi.choices_data] if pi.choices_data else None,
+        table=safe_practice_table(pi.table_data),
+        choices=safe_practice_choices(pi.choices_data),
         model_answer=pi.model_answer,
         rating=pi.rating,  # type: ignore[arg-type]
     )
