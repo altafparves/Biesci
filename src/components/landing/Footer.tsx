@@ -23,7 +23,13 @@ const COLUMNS: { title: string; items: { label: string; href?: string }[] }[] = 
   },
   {
     title: "Company",
-    items: [{ label: "About" }, { label: "Contact" }, { label: "Group Hallow" }, { label: "DTETI UGM" }],
+    items: [
+      { label: "About", href: "/about" },
+      { label: "Manual", href: "/manual" },
+      { label: "Showcase", href: "/showcase" },
+      { label: "Group Hallow" },
+      { label: "DTETI UGM" },
+    ],
   },
   {
     title: "Legal",
