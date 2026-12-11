@@ -14,7 +14,7 @@ export const TEAM: { name: string; role: string; focus: string[] }[] = [
     role: "Frontend Developer",
     focus: [
       "Figma-to-code: landing page, auth screens and design tokens",
-      "3-panel workspace UI (Sources, Workshop, Studio)",
+      "3-panel workspace UI (Sources, insight feed, Studio)",
       "Topic Map, Lecturer Dossier, Prediction and Practice Set views",
     ],
   },
@@ -42,7 +42,7 @@ export const STACK: { layer: string; tech: string }[] = [
 
 export type FeatureStatus = "done" | "in-progress" | "planned";
 
-// "done" = implemented and covered by a backend test suite file (backend/tests/test_be0*.py).
+// "done" = implemented and covered by a backend test suite file (backend/tests/).
 export const FEATURES: { id: string; name: string; status: FeatureStatus; note?: string }[] = [
   { id: "F1", name: "Accounts and per-user workspaces", status: "done", note: "JWT auth, workspace isolation" },
   { id: "F2", name: "Multi-format upload (PDF, JPG, PNG, HEIC)", status: "done", note: "Batch, drag and drop" },
@@ -53,6 +53,7 @@ export const FEATURES: { id: string; name: string; status: FeatureStatus; note?:
   { id: "F7", name: "Lecturer Dossier", status: "done" },
   { id: "F8", name: "Ranked Exam Predictions", status: "done" },
   { id: "F9", name: "Style-matched Practice Sets", status: "done", note: "Self-report: Understood / Unsure / Not Yet" },
+  { id: "F10", name: "Practice self-report tracking", status: "done", note: "Understood / Unsure / Not Yet per question" },
   { id: "F11", name: "Global hybrid search with filters", status: "done" },
   { id: "F12", name: "Workspace ZIP export and account deletion", status: "done" },
   { id: "P", name: "Subscription plans (Free, Cram, Ace)", status: "done", note: "Server-enforced limits, dummy payment" },

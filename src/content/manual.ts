@@ -6,7 +6,7 @@ export const MANUAL: { id: string; title: string; body: string[]; tip?: string }
     title: "Create an account and log in",
     body: [
       "Open the website and choose Start free (or Sign up). Enter your details and submit the form.",
-      "Next time, use Log in. After logging in you land on your Home page with all your workspaces.",
+      "Next time, choose Sign in (the form is titled Login). After logging in you land on your Home page with all your workspaces.",
     ],
   },
   {
@@ -22,7 +22,7 @@ export const MANUAL: { id: string; title: string; body: string[]; tip?: string }
     id: "upload",
     title: "Upload past exam papers",
     body: [
-      "Open the workspace. In the Sources panel on the left, drag and drop your files onto the dropzone, or click it to browse. PDF, JPG, PNG and HEIC are supported, and you can add several files at once.",
+      "Open the workspace. In the Sources panel on the left, drag and drop your files onto the dropzone, or choose Browse files. PDF, JPG, PNG and HEIC are supported, and you can add several files at once.",
       "Biesci reads each file (OCR) and extracts the questions. Files are grouped by year. Wait until the upload shows as complete.",
     ],
   },
@@ -46,7 +46,7 @@ export const MANUAL: { id: string; title: string; body: string[]; tip?: string }
     id: "insights",
     title: "Read the insights",
     body: [
-      "The Workshop panel in the centre shows the insight cards: Topic map (questions per topic, by year), Lecturer dossier (testing style and signature topics) and Exam prediction (ranked likely topics).",
+      "The centre panel shows the insight cards: Topic map (questions per topic, by year), Lecturer dossier (testing style and signature topics) and Exam prediction (ranked likely topics).",
       "In the Studio panel on the right, use the Generate buttons to refresh any insight after you add more papers.",
     ],
   },
@@ -54,8 +54,8 @@ export const MANUAL: { id: string; title: string; body: string[]; tip?: string }
     id: "practice",
     title: "Generate and answer a practice set",
     body: [
-      "In Studio, choose the number of questions and optionally select topics, then choose Generate questions.",
-      "Open the practice set in the Workshop panel. Write your answer first, then reveal the model answer. Rate yourself as Understood, Unsure or Not Yet so you can track what to revisit.",
+      "In Studio, choose the number of questions and optionally select topics, then choose the Generate button (it reads, for example, Generate 5 questions).",
+      "Open the practice set in the centre panel. Write your answer first, then choose Show answer to see the model answer. Rate yourself as Understood, Unsure or Not Yet so you can track what to revisit.",
     ],
     tip: "The model answer stays hidden until you reveal it.",
   },

@@ -11,7 +11,7 @@ const SCREENS = [
   {
     src: "/screens/workspace.png",
     alt: "Workspace with the Sources panel, the Topic map heatmap and Lecturer dossier, and the Studio panel",
-    caption: "Workspace: Sources, Workshop and Studio panels",
+    caption: "Workspace: Sources, insights and Studio panels",
   },
 ];
 
