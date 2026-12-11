@@ -1,0 +1,117 @@
+erDiagram
+    users ||--o{ workspaces : owns
+    workspaces ||--|| exam_contexts : has
+    workspaces ||--o{ source_files : contains
+    workspaces ||--o{ questions : holds
+    workspaces ||--o{ topic_stats : summarizes
+    workspaces ||--o{ lecturer_dossiers : profiles
+    workspaces ||--o{ predicted_questions : predicts
+    workspaces ||--o{ practice_sets : generates
+    workspaces ||--o{ practice_items : scopes
+    workspaces ||--o{ processing_jobs : runs
+    source_files ||--o{ questions : "extracted into"
+    questions ||--o{ question_tags : "tagged with"
+    practice_sets ||--o{ practice_items : includes
+
+    users {
+        string id PK
+        string email UK
+        string password_hash
+        string full_name
+        string institution
+        string plan
+        int practice_used
+        datetime created_at
+    }
+    workspaces {
+        string id PK
+        string user_id FK
+        string name
+        int prediction_runs
+        datetime last_activity_at
+        datetime created_at
+    }
+    exam_contexts {
+        string id PK
+        string workspace_id FK
+        string exam_type
+        string lecturer
+        string exam_date
+        int days_left
+        text syllabus
+    }
+    source_files {
+        string id PK
+        string workspace_id FK
+        string name
+        string mime_type
+        string storage_path
+        int year
+        string lecturer
+        string status
+        text raw_extracted_text
+    }
+    questions {
+        string id PK
+        string workspace_id FK
+        string source_file_id FK
+        int question_number
+        text text
+        json embedding
+        bool confirmed
+    }
+    question_tags {
+        string id PK
+        string question_id FK
+        string tag_key
+        string value
+        int confidence
+        bool low_confidence
+        bool confirmed
+    }
+    topic_stats {
+        string id PK
+        string workspace_id FK
+        string topic
+        bool appears_every_year
+        json counts_by_year
+    }
+    lecturer_dossiers {
+        string id PK
+        string workspace_id FK
+        string lecturer
+        int avg_word_count
+        json question_types
+        json signature_topics
+    }
+    predicted_questions {
+        string id PK
+        string workspace_id FK
+        int rank
+        text question
+        string topic
+        float pattern_score
+    }
+    practice_sets {
+        string id PK
+        string workspace_id FK
+        string title
+        json target_topics
+    }
+    practice_items {
+        string id PK
+        string practice_set_id FK
+        string workspace_id FK
+        text prompt
+        string topic
+        text model_answer
+        string rating
+    }
+    processing_jobs {
+        string id PK
+        string workspace_id FK
+        string job_type
+        string status
+        int progress_pct
+        string error_message
+    }
