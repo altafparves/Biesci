@@ -27,12 +27,22 @@ def _zip_response(data: bytes, filename: str) -> Response:
     )
 
 
-@router.post("", response_model=ExportJobResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "",
+    response_model=ExportJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Create ZIP export job",
+    responses={
+        402: {"description": "Plan does not include ZIP export (`upgrade_required`)."},
+        404: {"description": "Workspace not found."},
+    },
+)
 async def create_export_job(
     workspace_id: str,
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> ExportJobResponse:
+    """Queue an asynchronous ZIP export for a workspace (or `all` user workspaces)."""
     require_zip_export(user)
     job = await create_export_job_service(session, workspace_id, user.id)
     if job is None:
@@ -43,12 +53,21 @@ async def create_export_job(
     return job
 
 
-@router.get("/download")
+@router.get(
+    "/download",
+    summary="Download workspace ZIP export",
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "ZIP archive download."},
+        402: {"description": "Plan does not include ZIP export (`upgrade_required`)."},
+        404: {"description": "Workspace not found."},
+    },
+)
 async def download_workspace_export(
     workspace_id: str,
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> Response:
+    """Build and immediately stream a ZIP archive of workspace files and extracted data."""
     require_zip_export(user)
     data = await build_workspace_export_zip(session, workspace_id, user.id)
     if data is None:
@@ -59,13 +78,21 @@ async def download_workspace_export(
     return _zip_response(data, f"biesci-{workspace_id}-export.zip")
 
 
-@router.get("/{job_id}")
+@router.get(
+    "/{job_id}",
+    summary="Download completed export job",
+    responses={
+        200: {"content": {"application/zip": {}}, "description": "ZIP archive download."},
+        404: {"description": "Export job not found."},
+    },
+)
 def download_export_job(
     workspace_id: str,
     job_id: str,
     user: UserModel = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ) -> Response:
+    """Download the ZIP archive produced by a previously queued export job."""
     data = get_export_zip_for_job(session, workspace_id, job_id, user.id)
     if data is None:
         raise HTTPException(

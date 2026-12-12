@@ -48,22 +48,34 @@ def _get_or_create_context(session: Session, workspace_id: str) -> ExamContextMo
     return ctx
 
 
-@router.get("", response_model=ExamContext)
+@router.get(
+    "",
+    response_model=ExamContext,
+    summary="Get workspace exam context",
+    responses={404: {"description": "Workspace not found."}},
+)
 def get_exam_context(
     workspace_id: str,
     session: Session = Depends(get_session),
 ) -> ExamContext:
+    """Return the upcoming exam context (exam type, lecturer, date, days left, syllabus)."""
     _require_workspace(session, workspace_id)
     ctx = _get_or_create_context(session, workspace_id)
     return _to_exam_context_dto(ctx)
 
 
-@router.put("", response_model=ExamContext)
+@router.put(
+    "",
+    response_model=ExamContext,
+    summary="Upsert workspace exam context",
+    responses={404: {"description": "Workspace not found."}},
+)
 async def upsert_exam_context(
     workspace_id: str,
     body: UpsertExamContextRequest,
     session: Session = Depends(get_session),
 ) -> ExamContext:
+    """Create or update exam context and recompute Topic Map & Exam Predictions."""
     _require_workspace(session, workspace_id)
     ctx = _get_or_create_context(session, workspace_id)
     ctx.exam_type = body.exam_type
@@ -88,11 +100,17 @@ async def upsert_exam_context(
     return _to_exam_context_dto(ctx)
 
 
-@router.delete("", response_model=ExamContext)
+@router.delete(
+    "",
+    response_model=ExamContext,
+    summary="Reset workspace exam context",
+    responses={404: {"description": "Workspace not found."}},
+)
 async def delete_exam_context(
     workspace_id: str,
     session: Session = Depends(get_session),
 ) -> ExamContext:
+    """Reset exam context fields to defaults and recompute Exam Predictions."""
     _require_workspace(session, workspace_id)
     ctx = _get_or_create_context(session, workspace_id)
     ctx.exam_type = "Final"
