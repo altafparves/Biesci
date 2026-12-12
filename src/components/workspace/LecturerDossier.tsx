@@ -7,6 +7,7 @@ import { CompactSelect, type CompactSelectOption } from "./CompactSelect";
 
 export function LecturerDossier({ dossiers }: { dossiers: Dossier[] }) {
   const [selected, setSelected] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
   const dossier = dossiers[selected];
 
   const options = useMemo<CompactSelectOption[]>(
@@ -30,18 +31,29 @@ export function LecturerDossier({ dossiers }: { dossiers: Dossier[] }) {
           <h2 className="text-[22px] leading-tight">Lecturer dossier</h2>
           <p className="mt-0.5 text-[11px] text-muted">Testing style detected from your papers</p>
         </div>
-        {dossiers.length > 1 && (
-          <CompactSelect
-            label="Lecturer"
-            options={options}
-            value={String(selected)}
-            onChange={(next) => setSelected(Number(next))}
-            triggerMaxWidthClass="max-w-[160px]"
-          />
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!collapsed && dossiers.length > 1 && (
+            <CompactSelect
+              label="Lecturer"
+              options={options}
+              value={String(selected)}
+              onChange={(next) => setSelected(Number(next))}
+              triggerMaxWidthClass="max-w-[160px]"
+            />
+          )}
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((v) => !v)}
+            className="shrink-0 cursor-pointer rounded-full border border-line/60 bg-bg px-3 py-1 text-[11px] font-medium text-muted transition hover:border-brand/40 hover:text-brand"
+          >
+            {collapsed ? "Show ⌄" : "Hide ⌃"}
+          </button>
+        </div>
       </div>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-3">
+      {!collapsed && (
+        <div className="mt-5 grid gap-5 md:grid-cols-3">
         <div className="min-w-0">
           <p title={dossier.lecturer} className="truncate text-[15px] font-medium">
             {shortName}
@@ -95,6 +107,7 @@ export function LecturerDossier({ dossiers }: { dossiers: Dossier[] }) {
           )}
         </div>
       </div>
+      )}
     </section>
   );
 }

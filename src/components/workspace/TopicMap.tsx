@@ -41,6 +41,7 @@ export function TopicMap({ ws }: { ws: Workspace }) {
   const [examType, setExamType] = useState<ExamTypeFilter>("All");
   const [lecturer, setLecturer] = useState("All");
   const [expanded, setExpanded] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   const lecturerOptions = useMemo<CompactSelectOption[]>(() => {
     const names = [...new Set(ws.topicMap.flatMap((row) => (row.slices ?? []).map((s) => s.lecturer)))].filter(Boolean);
@@ -96,30 +97,44 @@ export function TopicMap({ ws }: { ws: Workspace }) {
           <p className="mt-0.5 text-[11px] text-muted">Questions per topic, by year</p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <CompactSelect
-            label="Exam type"
-            options={EXAM_TYPE_OPTIONS}
-            value={examType}
-            onChange={(next) => {
-              setExamType(next);
-              setExpanded(false);
-            }}
-            triggerMaxWidthClass="max-w-[96px]"
-          />
-          <CompactSelect
-            label="Lecturer"
-            options={lecturerOptions}
-            value={lecturer}
-            onChange={(next) => {
-              setLecturer(next);
-              setExpanded(false);
-            }}
-            triggerMaxWidthClass="max-w-[160px]"
-          />
+          {!collapsed && (
+            <>
+              <CompactSelect
+                label="Exam type"
+                options={EXAM_TYPE_OPTIONS}
+                value={examType}
+                onChange={(next) => {
+                  setExamType(next);
+                  setExpanded(false);
+                }}
+                triggerMaxWidthClass="max-w-[96px]"
+              />
+              <CompactSelect
+                label="Lecturer"
+                options={lecturerOptions}
+                value={lecturer}
+                onChange={(next) => {
+                  setLecturer(next);
+                  setExpanded(false);
+                }}
+                triggerMaxWidthClass="max-w-[160px]"
+              />
+            </>
+          )}
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((v) => !v)}
+            className="shrink-0 cursor-pointer rounded-full border border-line/60 bg-bg px-3 py-1 text-[11px] font-medium text-muted transition hover:border-brand/40 hover:text-brand"
+          >
+            {collapsed ? "Show ⌄" : "Hide ⌃"}
+          </button>
         </div>
       </div>
 
-      {activeRows.length === 0 && !expanded ? (
+      {!collapsed && (
+        <>
+          {activeRows.length === 0 && !expanded ? (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-bg px-4 py-4 text-[13px] text-muted">
           <span>No questions match the selected filters.</span>
           {isFiltered && (
@@ -205,8 +220,10 @@ export function TopicMap({ ws }: { ws: Workspace }) {
           ))}
           More
         </span>
-        <span>Faded row: never appears</span>
-      </div>
+            <span>Faded row: never appears</span>
+          </div>
+        </>
+      )}
     </section>
   );
 }
