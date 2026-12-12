@@ -173,5 +173,5 @@ git config core.hooksPath .githooks
 
 ## Documentation
 
-- Design specs and plans: [`docs/superpowers/`](docs/superpowers)
 - Original stack decision RFC: [`docs/rfc-stack-decision.md`](docs/rfc-stack-decision.md)
+- Entity relationship diagram source: [`docs/erd.mmd`](docs/erd.mmd)

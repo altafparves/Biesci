@@ -2,8 +2,11 @@
 .DS_Store
 
 # Claude / AI Agent local state
-.claude/settings.local.json
+.claude/
 .figma-inspect/
+.playwright-mcp/
+.superpowers/
+AGENTS.md
 
 # Next.js / Node.js (Root Frontend)
 node_modules/
