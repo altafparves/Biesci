@@ -32,6 +32,8 @@ You can test Biesci immediately using one of the three seeded accounts below (on
 | **Cram** | `devacram@mail.com` | `biesci123` | Pre-loaded with a completed *Data Engineering* workspace (4 past exams, Topic Map, Lecturer Dossier, Exam Predictions, and Practice Set). |
 | **Free** | `freeaccount@mail.com` | `biesci123` | Clean (0 workspaces). Best for verifying server-enforced free-tier limits and upgrade prompts. |
 
+> **Note:** Newly registered accounts via **Sign up** are automatically assigned the **Ace** plan so evaluators can try every feature without hitting paywalls. Use `freeaccount@mail.com` or `devacram@mail.com` if you want to test Free or Cram plan limits.
+
 ### Test the upload pipeline in 3 steps
 
 1. Download the sample exam bundle: [biesci-demo-papers.zip](https://biesci.vercel.app/biesci-demo-papers.zip) (contains 4 *UAS Data Engineering* PDFs from 2022 to 2025).
