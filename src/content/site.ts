@@ -6,6 +6,7 @@ export const LINKS = {
   apiDocs: "https://biesci-be.duckdns.org/docs",
   repo: "https://github.com/altafparves/Biesci",
   figma: "https://www.figma.com/design/hoBu8lkLZ7kClG1wrDoeFZ",
+  demoZip: "https://biesci.vercel.app/biesci-demo-papers.zip",
 };
 
 export const TEAM: { name: string; role: string; focus: string[] }[] = [
@@ -61,6 +62,32 @@ export const FEATURES: { id: string; name: string; status: FeatureStatus; note?:
   { id: "P", name: "Subscription plans (Free, Cram, Ace)", status: "done", note: "Server-enforced limits, dummy payment" },
 ];
 
-// Fill these in when they exist; the pages hide the related boxes while empty.
-export const DEMO: { email: string; password: string } | null = null;
-export const VIDEO_URL = "";
+export interface DemoAccount {
+  plan: "Ace" | "Cram" | "Free";
+  email: string;
+  password: string;
+  state: string;
+}
+
+export const DEMO_ACCOUNTS: DemoAccount[] = [
+  {
+    plan: "Ace",
+    email: "altaface@mail.com",
+    password: "biesci123",
+    state: "Empty workspace. Best for testing the full upload-to-practice flow with no plan limits.",
+  },
+  {
+    plan: "Cram",
+    email: "devacram@mail.com",
+    password: "biesci123",
+    state: "Pre-loaded with 4 Data Engineering exams (2022-2025), Topic Map, Dossier, Predictions, and Practice Set.",
+  },
+  {
+    plan: "Free",
+    email: "freeaccount@mail.com",
+    password: "biesci123",
+    state: "Empty workspace. Best for verifying free-tier limits and upgrade prompts.",
+  },
+];
+
+export const VIDEO_URL = "https://youtu.be/ef7gvOsCss0";

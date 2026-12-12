@@ -5,7 +5,7 @@ import { ManualSpotlight } from "@/components/manual/ManualSpotlight";
 import { ManualToc } from "@/components/manual/ManualToc";
 import { InfoPage } from "@/components/site/InfoPage";
 import { MANUAL, MANUAL_FAQS, QUICK_START_PHASES, WORKSPACE_PANELS } from "@/content/manual";
-import { DEMO, LINKS } from "@/content/site";
+import { DEMO_ACCOUNTS, LINKS, VIDEO_URL } from "@/content/site";
 
 export const metadata: Metadata = { title: "Manual | Biesci" };
 
@@ -38,13 +38,54 @@ export default function ManualPage() {
           ))}
         </ol>
 
-        {DEMO && (
-          <p className="mt-4 text-sm text-muted">
-            Demo account:{" "}
-            <code className="rounded bg-surface px-1.5 py-0.5 text-ink">{DEMO.email}</code> /{" "}
-            <code className="rounded bg-surface px-1.5 py-0.5 text-ink">{DEMO.password}</code>
+        <div className="mt-5 rounded-xl border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-medium text-ink">Demo accounts &amp; sample exam files</h3>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <a
+                href={LINKS.demoZip}
+                download
+                className="rounded-full bg-brand px-3 py-1 font-medium text-white transition hover:bg-brand-deep"
+              >
+                Download sample exam papers (ZIP, 4 PDFs)
+              </a>
+              {VIDEO_URL && (
+                <a href={VIDEO_URL} target="_blank" rel="noreferrer" className="font-medium text-brand-deep underline">
+                  Watch demo video
+                </a>
+              )}
+            </div>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-muted">
+            Log in with any demo account below, or extract the sample ZIP and drag the 4 PDFs into a new workspace on the Ace account.
           </p>
-        )}
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-line text-muted">
+                  <th className="py-1.5 pr-3 font-medium">Plan</th>
+                  <th className="py-1.5 pr-3 font-medium">Email</th>
+                  <th className="py-1.5 pr-3 font-medium">Password</th>
+                  <th className="py-1.5 font-medium">Workspace state</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <tr key={acc.email}>
+                    <td className="py-2 pr-3 font-medium text-ink">{acc.plan}</td>
+                    <td className="py-2 pr-3">
+                      <code className="rounded bg-subtle px-1.5 py-0.5 text-ink">{acc.email}</code>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <code className="rounded bg-subtle px-1.5 py-0.5 text-ink">{acc.password}</code>
+                    </td>
+                    <td className="py-2 text-muted">{acc.state}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       {/* Main layout: sticky left TOC on desktop + reading column */}

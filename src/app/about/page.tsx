@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { InfoPage } from "@/components/site/InfoPage";
-import { LINKS, STACK, TEAM } from "@/content/site";
+import { LINKS, STACK, TEAM, VIDEO_URL } from "@/content/site";
 
 export const metadata: Metadata = { title: "About | Biesci" };
 
 const LINK_ROWS = [
   { label: "Live website", href: LINKS.frontend },
+  { label: "Demo video (YouTube)", href: VIDEO_URL },
+  { label: "Sample exam papers (ZIP)", href: LINKS.demoZip },
   { label: "API documentation", href: LINKS.apiDocs },
   { label: "Source code (GitHub)", href: LINKS.repo },
   { label: "Figma design", href: LINKS.figma },

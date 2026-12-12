@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { InfoPage } from "@/components/site/InfoPage";
-import { DEMO, FEATURES, LINKS, VIDEO_URL, type FeatureStatus } from "@/content/site";
+import { DEMO_ACCOUNTS, FEATURES, LINKS, VIDEO_URL, type FeatureStatus } from "@/content/site";
 
 export const metadata: Metadata = { title: "Showcase | Biesci" };
 
@@ -67,14 +67,49 @@ export default function ShowcasePage() {
         </section>
       )}
 
-      {DEMO && (
+      {DEMO_ACCOUNTS.length > 0 && (
         <section aria-labelledby="demo" className="rounded-2xl border border-line bg-subtle p-6">
-          <h2 id="demo" className="font-serif text-2xl">
-            Try the demo
-          </h2>
-          <p className="mt-2 text-sm">
-            Log in with <code>{DEMO.email}</code> / <code>{DEMO.password}</code>.
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="demo" className="font-serif text-2xl">
+              Try the demo
+            </h2>
+            <a
+              href={LINKS.demoZip}
+              download
+              className="rounded-full bg-brand px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-brand-deep"
+            >
+              Download sample exam papers (ZIP)
+            </a>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            Use the Cram account to inspect a completed workspace right away, or use Ace with the sample ZIP to test the full upload flow.
           </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-line text-muted">
+                  <th className="py-1.5 pr-3 font-medium">Plan</th>
+                  <th className="py-1.5 pr-3 font-medium">Email</th>
+                  <th className="py-1.5 pr-3 font-medium">Password</th>
+                  <th className="py-1.5 font-medium">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <tr key={acc.email}>
+                    <td className="py-2 pr-3 font-medium text-ink">{acc.plan}</td>
+                    <td className="py-2 pr-3">
+                      <code className="rounded bg-surface px-1.5 py-0.5 text-ink">{acc.email}</code>
+                    </td>
+                    <td className="py-2 pr-3">
+                      <code className="rounded bg-surface px-1.5 py-0.5 text-ink">{acc.password}</code>
+                    </td>
+                    <td className="py-2 text-muted">{acc.state}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
