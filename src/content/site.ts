@@ -12,7 +12,7 @@ export const LINKS = {
 export const TEAM: { name: string; role: string; focus: string[] }[] = [
   {
     name: "Altaf Parves Shua Ilham",
-    role: "Technical Lead & Architect",
+    role: "Backend & System Architect",
     focus: [
       "Product & UI design direction, repository setup, branching workflow, and system architecture",
       "FastAPI backend, relational data model, workspace isolation, and REST/WebSocket APIs",

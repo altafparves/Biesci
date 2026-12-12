@@ -4,7 +4,7 @@
 
 Biesci extracts questions from past exam files (PDF, JPG, PNG, HEIC) with OCR, tags every question by topic with a confidence score, and flags uncertain tags for human review. From the reviewed bank, it generates per-course study insights: a cross-year **Topic Map**, a **Lecturer Dossier**, ranked **Exam Predictions**, and style-matched **Practice Sets**.
 
-Built by **Group Hallow** for *Web Application Development*, DTETI, Universitas Gadjah Mada.
+Built by **Group Hallow**.
 
 ![Biesci workspace](public/screens/workspace.png)
 
@@ -55,7 +55,7 @@ You can test Biesci immediately using one of the three seeded accounts below (on
 
 | Member | Role | Focus Areas |
 |---|---|---|
-| **Altaf Parves Shua Ilham** | Technical Lead & Architect | Product and UI design direction, repo setup, branching workflow, system architecture, FastAPI backend, relational data model, AI/OCR extraction and tagging pipeline, insights engine, practice generator, hybrid search, ZIP export, subscription plans, CI/CD, and cloud infrastructure (Vercel, Supabase, Tencent Lighthouse VPS). |
+| **Altaf Parves Shua Ilham** | Backend & System Architect | Product and UI design direction, repo setup, branching workflow, system architecture, FastAPI backend, relational data model, AI/OCR extraction and tagging pipeline, insights engine, practice generator, hybrid search, ZIP export, subscription plans, CI/CD, and cloud infrastructure (Vercel, Supabase, Tencent Lighthouse VPS). |
 | **Deva Zukananda** | Frontend Developer | Figma-to-code implementation, landing page, auth screens, design tokens, 3-panel workspace UI (Sources, Insight Feed, Studio), Topic Map, Lecturer Dossier, Prediction, and Practice Set views. |
 
 ## Core Features
@@ -114,26 +114,54 @@ erDiagram
 
 ## Run Locally
 
-### Frontend (repo root)
+### Prerequisites
+
+- **Git**
+- **Node.js 20+** and **npm** (for the Next.js frontend)
+- **Python 3.12+** (for the FastAPI backend)
+- An **OpenRouter API key** (optional; required only if you want live OCR, tagging, and insight generation locally)
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/altafparves/Biesci.git
+cd Biesci
+```
+
+### 2. Start the backend (FastAPI)
+
+Open a terminal in the `backend/` directory, create a virtual environment, install dependencies, and start the API server:
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate          # On Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # Add OPENROUTER_API_KEY if you want live AI calls
+uvicorn app.main:app --reload --port 8000
+```
+
+- API base URL: `http://localhost:8000/api/v1`
+- Interactive OpenAPI docs: `http://localhost:8000/docs`
+- Run the backend test suite:
+
+```bash
+pytest
+```
+
+The backend automatically initializes a local SQLite database and seeds the three demo tier accounts (`altaface@mail.com`, `devacram@mail.com`, `freeaccount@mail.com`, all with password `biesci123`). See [`backend/README.md`](backend/README.md) for all environment variables.
+
+### 3. Start the frontend (Next.js)
+
+Open a second terminal at the repository root:
 
 ```bash
 npm ci
 echo "NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1" > .env.local
-npm run dev        # http://localhost:3000
+npm run dev
 ```
 
-Without a reachable backend, the frontend falls back to built-in sample data.
-
-### Backend
-
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000   # OpenAPI docs at http://localhost:8000/docs
-pytest                                       # Backend test suite
-```
-
-See [`backend/README.md`](backend/README.md) for environment variables and seeded demo account details.
+Open `http://localhost:3000` in your browser and sign in with any of the seeded accounts above (or register a new account). Without a reachable backend, the frontend automatically falls back to built-in sample data so you can still preview the UI.
 
 ## Git Workflow
 
