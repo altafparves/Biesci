@@ -31,7 +31,11 @@ def _require_workspace(session: Session, workspace_id: str) -> WorkspaceModel:
     return ws
 
 
-@router.get("", response_model=list[ExtractedQuestion])
+@router.get(
+    "",
+    response_model=list[ExtractedQuestion],
+    summary="List extracted questions",
+)
 def list_questions(
     workspace_id: str,
     topic: Optional[str] = Query(default=None),
@@ -42,6 +46,7 @@ def list_questions(
     source_id: Optional[str] = Query(default=None, alias="sourceId"),
     session: Session = Depends(get_session),
 ) -> list[ExtractedQuestion]:
+    """List extracted questions in a workspace with optional tag, source, or review filters."""
     _require_workspace(session, workspace_id)
     return list_questions_service(
         session,
@@ -55,12 +60,18 @@ def list_questions(
     )
 
 
-@router.get("/{question_id}", response_model=ExtractedQuestion)
+@router.get(
+    "/{question_id}",
+    response_model=ExtractedQuestion,
+    summary="Get question by ID",
+    responses={404: {"description": "Question not found."}},
+)
 def get_question(
     workspace_id: str,
     question_id: str,
     session: Session = Depends(get_session),
 ) -> ExtractedQuestion:
+    """Fetch a single extracted question by ID."""
     _require_workspace(session, workspace_id)
     q = get_question_service(session, workspace_id, question_id)
     if q is None:
@@ -71,13 +82,19 @@ def get_question(
     return q
 
 
-@router.patch("/{question_id}", response_model=ExtractedQuestion)
+@router.patch(
+    "/{question_id}",
+    response_model=ExtractedQuestion,
+    summary="Update question content",
+    responses={404: {"description": "Question not found."}},
+)
 def patch_question(
     workspace_id: str,
     question_id: str,
     body: PatchQuestionRequest,
     session: Session = Depends(get_session),
 ) -> ExtractedQuestion:
+    """Edit extracted question text or metadata."""
     _require_workspace(session, workspace_id)
     q = patch_question_service(session, workspace_id, question_id, body)
     if q is None:
@@ -88,13 +105,19 @@ def patch_question(
     return q
 
 
-@router.patch("/{question_id}/tags", response_model=ExtractedQuestion)
+@router.patch(
+    "/{question_id}/tags",
+    response_model=ExtractedQuestion,
+    summary="Update question tags",
+    responses={404: {"description": "Question not found."}},
+)
 async def patch_question_tags(
     workspace_id: str,
     question_id: str,
     body: PatchQuestionTagsRequest,
     session: Session = Depends(get_session),
 ) -> ExtractedQuestion:
+    """Override AI-assigned tags (course, topic, year, lecturer, type) on a question."""
     _require_workspace(session, workspace_id)
     q = await patch_question_tags_service(session, workspace_id, question_id, body)
     if q is None:
@@ -105,12 +128,18 @@ async def patch_question_tags(
     return q
 
 
-@router.post("/{question_id}/tags/confirm", response_model=ExtractedQuestion)
+@router.post(
+    "/{question_id}/tags/confirm",
+    response_model=ExtractedQuestion,
+    summary="Confirm question tags",
+    responses={404: {"description": "Question not found."}},
+)
 async def confirm_question_tags(
     workspace_id: str,
     question_id: str,
     session: Session = Depends(get_session),
 ) -> ExtractedQuestion:
+    """Mark low-confidence tags on a question as human-confirmed."""
     _require_workspace(session, workspace_id)
     q = await confirm_question_tags_service(session, workspace_id, question_id)
     if q is None:

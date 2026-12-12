@@ -60,7 +60,11 @@ async def processing_websocket(
         processing_hub.unsubscribe(workspace_id, queue)
 
 
-@router.get("/stream")
+@router.get(
+    "/stream",
+    summary="Stream processing events (SSE)",
+    responses={200: {"content": {"text/event-stream": {}}, "description": "Server-Sent Events stream."}},
+)
 async def processing_sse_stream(
     workspace_id: str = Query(default="*", alias="workspaceId"),
     once: bool = Query(default=False, description="Flush recent events and close (useful for tests/polling)"),
@@ -96,7 +100,11 @@ async def processing_sse_stream(
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
-@router.get("/jobs/{job_id}")
+@router.get(
+    "/jobs/{job_id}",
+    summary="Get background job status",
+    responses={404: {"description": "Processing job not found."}},
+)
 def get_processing_job(
     job_id: str,
     user: UserModel = Depends(get_optional_user),
@@ -127,7 +135,10 @@ def get_processing_job(
     }
 
 
-@router.get("/events")
+@router.get(
+    "/events",
+    summary="List recent processing events",
+)
 def list_recent_events(
     workspace_id: str = Query(default="algo", alias="workspaceId"),
     user: UserModel = Depends(get_optional_user),
