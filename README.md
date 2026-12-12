@@ -1,57 +1,86 @@
 # Biesci
 
-**Turn scattered past exams into a searchable question bank, a topic map and a study plan.**
+**Turn scattered past exams into a searchable question bank, a topic map, and a study plan.**
 
-Biesci reads old exam files (PDF, JPG, PNG, HEIC) with OCR, tags every question by topic with a confidence score, and builds per-course insights: a cross-year **Topic Map**, a **Lecturer Dossier**, ranked **Exam Predictions** and style-matched **Practice Sets**.
+Biesci extracts questions from past exam files (PDF, JPG, PNG, HEIC) with OCR, tags every question by topic with a confidence score, and flags uncertain tags for human review. From the reviewed bank, it generates per-course study insights: a cross-year **Topic Map**, a **Lecturer Dossier**, ranked **Exam Predictions**, and style-matched **Practice Sets**.
 
 Built by **Group Hallow** for *Web Application Development*, DTETI, Universitas Gadjah Mada.
 
 ![Biesci workspace](public/screens/workspace.png)
 
-## Links
+## Deliverables & Links
 
-| | |
-|---|---|
-| Live website | https://biesci.vercel.app |
-| About (team and roles) | https://biesci.vercel.app/about |
-| User manual | https://biesci.vercel.app/manual ([PDF](docs/Biesci-Manual.pdf)) |
-| Project showcase (ERD, architecture, status) | https://biesci.vercel.app/showcase |
-| API documentation (OpenAPI) | https://biesci-be.duckdns.org/docs |
-| Figma design | https://www.figma.com/design/hoBu8lkLZ7kClG1wrDoeFZ |
+| Deliverable | Link | Notes |
+|---|---|---|
+| Live Website | https://biesci.vercel.app | Production deployment on Vercel |
+| Demo Video | https://youtu.be/ef7gvOsCss0 | YouTube walkthrough of the live app |
+| About (Team & Roles) | https://biesci.vercel.app/about | Group Hallow members, roles, and tech stack |
+| User Manual (Web) | https://biesci.vercel.app/manual | Interactive step-by-step guide |
+| User Manual (PDF) | [docs/Biesci-Manual.pdf](docs/Biesci-Manual.pdf) | Short 3-page printable manual |
+| Sample Exam Papers (ZIP) | https://biesci.vercel.app/biesci-demo-papers.zip | 4 sample PDFs (2022 to 2025) for upload testing |
+| Project Showcase | https://biesci.vercel.app/showcase | Architecture, ERD, screenshots, feature status |
+| API Documentation (OpenAPI) | https://biesci-be.duckdns.org/docs | Live FastAPI Swagger UI |
+| Figma Design | https://www.figma.com/design/hoBu8lkLZ7kClG1wrDoeFZ | Design tokens and screen layouts |
 
-## Team
+## Quick Try (Demo Accounts & Sample Files)
 
-| Member | Role |
-|---|---|
-| Deva Zukananda | Frontend (Figma to code, workspace UI) |
-| Altaf Parves Shua Ilham | Backend and AI/OCR pipeline, CI/CD, hosting |
+You can test Biesci immediately using one of the three seeded accounts below (one for each subscription tier):
 
-## Features
+| Plan | Email | Password | Workspace State |
+|---|---|---|---|
+| **Ace** | `altaface@mail.com` | `biesci123` | Clean (0 workspaces). Best for testing the full upload-to-practice flow with no plan limits. |
+| **Cram** | `devacram@mail.com` | `biesci123` | Pre-loaded with a completed *Data Engineering* workspace (4 past exams, Topic Map, Lecturer Dossier, Exam Predictions, and Practice Set). |
+| **Free** | `freeaccount@mail.com` | `biesci123` | Clean (0 workspaces). Best for verifying server-enforced free-tier limits and upgrade prompts. |
 
-- Accounts with per-user workspace isolation (one workspace per course)
-- Batch upload of PDF, JPG, PNG and HEIC exam papers, grouped by year
-- OCR question extraction and AI topic tagging, with a human review gate for low-confidence tags
-- Exam Context (lecturer, exam date) that steers predictions and practice
-- Topic Map heatmap, Lecturer Dossier and ranked Exam Predictions
-- Practice Sets with a hidden model answer and self-report (Understood / Unsure / Not Yet)
-- Global hybrid search across workspaces, workspace ZIP export, account deletion
-- Subscription plans (Free, Cram, Ace) enforced on the server
+### Test the upload pipeline in 3 steps
+
+1. Download the sample exam bundle: [biesci-demo-papers.zip](https://biesci.vercel.app/biesci-demo-papers.zip) (contains 4 *UAS Data Engineering* PDFs from 2022 to 2025).
+2. Extract the ZIP, log in with the **Ace** account (`altaface@mail.com` / `biesci123`), and click **New workspace**.
+3. Drag and drop the 4 PDFs into the **Sources** panel, wait for OCR and tagging to finish, then open **Topic Map**, **Lecturer Dossier**, **Exam Prediction**, and **Practice Set**.
+
+## Product Screens
+
+<details>
+<summary>View Landing and Home screenshots</summary>
+
+### Landing page
+![Biesci landing page](public/screens/landing.png)
+
+### Home (course workspaces & global search)
+![Biesci home page](public/screens/home.png)
+
+</details>
+
+## Team: Group Hallow
+
+| Member | Role | Focus Areas |
+|---|---|---|
+| **Altaf Parves Shua Ilham** | Technical Lead & Architect | Product and UI design direction, repo setup, branching workflow, system architecture, FastAPI backend, relational data model, AI/OCR extraction and tagging pipeline, insights engine, practice generator, hybrid search, ZIP export, subscription plans, CI/CD, and cloud infrastructure (Vercel, Supabase, Tencent Lighthouse VPS). |
+| **Deva Zukananda** | Frontend Developer | Figma-to-code implementation, landing page, auth screens, design tokens, 3-panel workspace UI (Sources, Insight Feed, Studio), Topic Map, Lecturer Dossier, Prediction, and Practice Set views. |
+
+## Core Features
+
+- **Ingestion & OCR:** Batch drag-and-drop upload for PDF, JPG, PNG, and HEIC exam papers grouped by year, with non-exam document guardrails and background OCR extraction.
+- **AI Tagging with Human Review:** Automatic 5-tag classification per question with confidence scores; items below 75% confidence enter a review gate before shaping insights.
+- **Per-Course Insights:** Exam Context (lecturer, exam type, date, syllabus) feeds a cross-year Topic Map heatmap, Lecturer Dossier, and ranked Exam Predictions.
+- **Active Practice & Search:** Style-matched Practice Sets with hidden solutions and self-report ratings (`Understood` / `Unsure` / `Not Yet`), plus global hybrid search across workspaces.
+- **Isolation, Portability & Plans:** Per-user workspace isolation, portable workspace ZIP export, account deletion, and server-enforced subscription tiers (`Free`, `Cram`, `Ace`).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     U[Browser] --> V[Vercel: Next.js + Tailwind]
-    V -->|HTTPS REST| A[FastAPI on VPS]
-    A --> D[(SQL database)]
-    A --> S[File storage]
-    A --> W[Background worker: OCR, tagging, insights]
-    W --> L[LLMs via OpenRouter]
+    V -->|HTTPS REST| A[FastAPI on Tencent Lighthouse VPS]
+    A --> D[(Supabase PostgreSQL)]
+    A --> S[Supabase Storage]
+    A --> W[Background Worker: OCR, Tagging, Insights]
+    W --> L[OpenRouter LLMs with Failover]
 ```
 
-### Data model (ERD)
+### Data Model (ERD)
 
-12 tables. Source: [`docs/erd.mmd`](docs/erd.mmd). Rendered image: [`public/erd.svg`](public/erd.svg).
+12 tables centered on `users` and `workspaces` for strict per-user isolation. Source: [`docs/erd.mmd`](docs/erd.mmd). Rendered SVG: [`public/erd.svg`](public/erd.svg).
 
 ```mermaid
 erDiagram
@@ -70,16 +99,22 @@ erDiagram
     practice_sets ||--o{ practice_items : includes
 ```
 
-## Tech stack
+## Tech Stack
 
-- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS, hosted on Vercel
-- **Backend:** FastAPI, SQLModel, Pydantic, hosted with Docker on a VPS
-- **AI:** OpenRouter LLMs with failover
-- **Quality:** GitHub Actions (lint, typecheck, build, pytest), protected `main`
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS |
+| Frontend Hosting | Vercel (PR previews, production from `main`) |
+| Backend | FastAPI (Python), SQLModel, Pydantic |
+| Database & Storage | Supabase (PostgreSQL, Auth, Storage bucket `exam-papers` with local fallback) |
+| AI / OCR | OpenRouter LLMs with failover, embeddings for hybrid search |
+| Backend Hosting | Tencent Lighthouse VPS (Docker, Caddy HTTPS) |
+| Quality & CI/CD | GitHub Actions (lint, typecheck, build, pytest), protected `main` branch |
+| Design | Figma design system, Instrument Serif and Instrument Sans |
 
-## Run locally
+## Run Locally
 
-Frontend (repo root):
+### Frontend (repo root)
 
 ```bash
 npm ci
@@ -87,22 +122,26 @@ echo "NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1" > .env.local
 npm run dev        # http://localhost:3000
 ```
 
-Without a reachable backend the frontend falls back to built-in sample data.
+Without a reachable backend, the frontend falls back to built-in sample data.
 
-Backend:
+### Backend
 
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000   # docs at http://localhost:8000/docs
-pytest                                       # backend tests
+uvicorn app.main:app --reload --port 8000   # OpenAPI docs at http://localhost:8000/docs
+pytest                                       # Backend test suite
 ```
 
-See [`backend/README.md`](backend/README.md) for configuration such as `DEMO_PLAN`.
+See [`backend/README.md`](backend/README.md) for environment variables and seeded demo account details.
 
-## Git workflow
+## Git Workflow
 
-`feat/*` or `fix/*` → pull request into `dev` (CI + Vercel preview) → milestone pull request `dev` → `main` (production). Direct pushes to `main` are blocked. Enable the local hook once per clone: `git config core.hooksPath .githooks`.
+`feat/*` or `fix/*` -> pull request into `dev` (CI + Vercel preview) -> milestone pull request `dev` -> `main` (production). Direct pushes to `main` are blocked. Enable the local hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
 
 ## Documentation
 
