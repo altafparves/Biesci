@@ -57,7 +57,7 @@ export default function ManualPage() {
             </div>
           </div>
           <p className="mt-2 text-xs leading-5 text-muted">
-            Log in with any demo account below, or extract the sample ZIP and drag the 4 PDFs into a new workspace on the Ace account.
+            Log in with any demo account below, or extract the sample ZIP and drag the 4 PDFs into a new workspace on the Ace account. New accounts created via Sign up automatically start on the Ace plan so you can try all features; use the Free or Cram demo accounts below to test plan limits.
           </p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">

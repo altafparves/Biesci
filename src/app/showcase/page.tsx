@@ -82,7 +82,7 @@ export default function ShowcasePage() {
             </a>
           </div>
           <p className="mt-2 text-sm text-muted">
-            Use the Cram account to inspect a completed workspace right away, or use Ace with the sample ZIP to test the full upload flow.
+            Use the Cram account to inspect a completed workspace right away, or use Ace with the sample ZIP to test the full upload flow. Newly registered accounts automatically start on the Ace plan for full evaluation; use the Free or Cram accounts below to verify tier limits.
           </p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
