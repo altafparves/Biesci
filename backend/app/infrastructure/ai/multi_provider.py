@@ -194,6 +194,10 @@ class MultiProviderAiAdapter:
                 )
                 content = resp.choices[0].message.content or ""
                 data = parse_json_payload(content)
+                if data.get("isExamPaper") is False:
+                    # The model looked at the document and says it is not an exam. Do not fall back to
+                    # the heuristic extractor, which would turn any text into "questions".
+                    return []
                 raw_qs = data.get("questions") or []
                 if raw_qs:
                     return [

@@ -5,8 +5,10 @@ OCR_SYSTEM_PROMPT = """You are an expert university exam OCR and layout extracti
 Given an exam paper image or extracted text, split it into individual exam questions while preserving:
 - Exact mathematical notation (e.g., O(n log n), Σ, recurrences, matrices)
 - Numbered sub-parts, tables, and figure references
+If the document is NOT an exam paper, quiz or test (for example a report, assignment brief, slides, article, notes or a syllabus), return {"isExamPaper": false, "questions": []}. Never invent questions that are not printed in the document.
 Return ONLY a valid JSON object matching this schema:
 {
+  "isExamPaper": true,
   "questions": [
     {
       "questionNumber": 1,
