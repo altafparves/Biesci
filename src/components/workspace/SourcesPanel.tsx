@@ -311,7 +311,7 @@ export function SourcesPanel({
   };
 
   async function saveContext() {
-    if (savingContext || locked) return;
+    if (savingContext || locked || !dirty) return;
     setSavingContext(true);
     setError(null);
     try {
@@ -326,8 +326,14 @@ export function SourcesPanel({
   }
 
   function changeContext<K extends keyof ExamContext>(key: K, value: ExamContext[K]) {
-    setContext((current) => ({ ...current, [key]: value }));
-    setDirty(true);
+    const next = { ...context, [key]: value };
+    setContext(next);
+    setDirty(
+      next.examType !== ws.context.examType ||
+        next.lecturer !== ws.context.lecturer ||
+        next.date !== ws.context.date ||
+        (next.syllabus ?? "") !== (ws.context.syllabus ?? ""),
+    );
   }
 
   function renderYear(y: number) {
@@ -595,11 +601,11 @@ export function SourcesPanel({
 
         <button
           type="submit"
-          disabled={locked || savingContext}
+          disabled={locked || savingContext || !dirty}
           className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[15px] text-white transition hover:bg-brand-deep active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-skeleton disabled:text-disabled disabled:hover:bg-skeleton"
         >
           {savingContext && <Spinner className="h-4 w-4 border-white border-t-transparent" />}
-          {locked ? "Available once processing finishes" : savingContext ? "Saving…" : "Save context"}
+          {locked ? "Available once processing finishes" : savingContext ? "Saving…" : dirty ? "Save context" : "Saved"}
         </button>
       </form>
     </aside>
