@@ -121,6 +121,7 @@ def register_user_service(session: Session, body: RegisterRequest) -> AuthTokenR
         password_hash=hash_password(body.password),
         full_name=body.full_name.strip() or "Student",
         institution=body.institution.strip() or "DTETI UGM",
+        plan=normalize_plan(get_settings().default_signup_plan),
     )
     session.add(user)
     session.commit()
@@ -188,6 +189,7 @@ def resolve_user_from_token(session: Session, token: str) -> UserModel:
             password_hash="",
             full_name=meta.get("full_name") or email.split("@")[0].title(),
             institution=meta.get("institution") or "DTETI UGM",
+            plan=normalize_plan(get_settings().default_signup_plan),
         )
         session.add(user)
         session.commit()

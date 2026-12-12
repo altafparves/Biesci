@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     # Subscription plans: the demo account (and any emails listed) are set to this plan on startup.
     demo_plan: str = "ace"
     demo_plan_emails: str = ""
+    # The plan brand-new accounts start on ("free", "cram" or "ace"). Set DEFAULT_SIGNUP_PLAN=ace for a
+    # demo so every new account can try everything; anything unknown falls back to free.
+    default_signup_plan: str = "free"
 
     # Supabase PostgreSQL + Auth + Storage
     database_url: str = ""
