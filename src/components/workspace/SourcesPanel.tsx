@@ -393,23 +393,25 @@ export function SourcesPanel({
           setDragging(false);
           addFiles(e.dataTransfer.files);
         }}
-        className={`mt-4 flex w-full flex-wrap items-center gap-3 rounded-2xl border-2 border-dashed p-4 transition ${
-          locked ? "cursor-not-allowed border-line bg-bg opacity-60" : "border-brand"
-        } ${dragging ? "bg-accent/30" : "bg-bg"}`}
+        className={`mt-4 flex w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition ${
+          locked ? "cursor-not-allowed border-line bg-bg opacity-60" : "border-brand/70 hover:border-brand"
+        } ${dragging ? "border-brand bg-accent/30" : "bg-bg"}`}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-lg">+</span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] leading-snug">Drag and drop exam papers</span>
-          <span className="block text-[11px] text-muted">
-            {locked ? "Wait until your papers are processed" : "PDF, JPG, PNG or HEIC"}
-          </span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xl font-medium text-ink shadow-xs">
+          +
         </span>
+        <div className="space-y-0.5">
+          <p className="text-[13.5px] font-medium leading-snug text-ink">Drag &amp; drop exam papers</p>
+          <p className="text-[11px] leading-relaxed text-muted">
+            {locked ? "Wait until your papers are processed" : "PDF, JPG, PNG, or HEIC"}
+          </p>
+        </div>
         <button
           type="button"
           data-browse-files
           disabled={locked}
           onClick={() => fileInput.current?.click()}
-          className="rounded-full border border-brand/40 bg-surface px-3 py-1.5 text-[13px] disabled:cursor-not-allowed disabled:text-disabled"
+          className="cursor-pointer rounded-full border border-brand/40 bg-surface px-4 py-1.5 text-[12.5px] font-medium text-ink shadow-xs transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:text-disabled"
         >
           Browse files
         </button>
