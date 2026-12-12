@@ -20,6 +20,7 @@ from app.infrastructure.db.models import (
 from app.infrastructure.db.session import get_engine
 from app.infrastructure.storage.supabase_storage import get_file_storage
 from app.schemas.domain import ExamFile
+from app.services.exam_paper_check import NOT_EXAM_MESSAGE, assess_exam_paper
 from app.services.workspace_service import hydrate_question_dto
 from app.worker.hub import processing_hub
 from app.worker.queue import job_queue
@@ -183,6 +184,25 @@ def _to_exam_file_dto(session: Session, fm: SourceFileModel) -> ExamFile:
     )
 
 
+async def _fail_source(
+    session: Session,
+    workspace: WorkspaceModel,
+    source_model: SourceFileModel,
+    reason: str,
+) -> SourceFileModel:
+    source_model.status = "failed"
+    source_model.error_reason = reason
+    session.add(source_model)
+    session.commit()
+    session.refresh(source_model)
+    await processing_hub.publish(
+        "SourceStatusChanged",
+        workspace.id,
+        {"sourceId": source_model.id, "status": "failed", "errorReason": reason},
+    )
+    return source_model
+
+
 async def _process_single_source(
     session: Session,
     *,
@@ -199,21 +219,12 @@ async def _process_single_source(
     )
 
     if not is_valid:
-        source_model.status = "failed"
-        source_model.error_reason = error_reason or "Image too blurry"
-        session.add(source_model)
-        session.commit()
-        session.refresh(source_model)
-        await processing_hub.publish(
-            "SourceStatusChanged",
-            workspace.id,
-            {
-                "sourceId": source_model.id,
-                "status": "failed",
-                "errorReason": source_model.error_reason,
-            },
-        )
-        return source_model
+        return await _fail_source(session, workspace, source_model, error_reason or "Image too blurry")
+
+    # Reports, briefs and articles must not turn into "questions". Only clear evidence rejects a file.
+    verdict = assess_exam_paper(raw_text, source_model.name)
+    if verdict.is_exam is False:
+        return await _fail_source(session, workspace, source_model, verdict.reason)
 
     # Every AI call happens before the first change to the session. A pending write held across
     # these slow requests locks SQLite for all other requests.
@@ -237,6 +248,9 @@ async def _process_single_source(
         mime_type=norm_mime,
         raw_text=raw_text,
     )
+
+    if not extracted:
+        return await _fail_source(session, workspace, source_model, NOT_EXAM_MESSAGE)
 
     # Compute semantic embeddings in one batch call via configured OpenRouter embedding model (qwen/qwen3-embedding-8b, with fallback)
     texts_to_embed = [q.text for q in extracted]

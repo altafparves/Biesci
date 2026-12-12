@@ -152,8 +152,8 @@ function FileRow({
             {file.meta}
           </p>
           {file.status === "failed" && (
-            <p className="truncate text-[11px] text-[#b3392f]">
-              {file.errorReason ?? "Could not read this file"}.{" "}
+            <p className="text-[11px] leading-snug text-[#b3392f]">
+              {(file.errorReason ?? "Could not read this file").replace(/\.$/, "")}.{" "}
               <button type="button" className="underline">
                 Retry
               </button>
