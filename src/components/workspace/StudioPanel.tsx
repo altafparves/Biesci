@@ -13,7 +13,6 @@ const tools = [
   { key: "topic-map", title: "Topic map", sub: "Topics by year", icon: "▦", tint: "bg-bg text-brand" },
   { key: "lecturer-dossier", title: "Lecturer dossier", sub: "Question style profile", icon: "☺", tint: "bg-warn-bg text-ink" },
   { key: "exam-prediction", title: "Exam prediction", sub: "Ranked likely questions", icon: "◎", tint: "bg-bg text-brand" },
-  { key: "practice-set", title: "Practice set", sub: "Configure below", icon: "✎", tint: "bg-warn-bg text-ink" },
 ];
 
 export function StudioPanel({
@@ -47,7 +46,7 @@ export function StudioPanel({
       else await regenerateInsight(ws.id, key);
       await onRefresh();
     } catch (cause) {
-      const title = tools.find((t) => t.key === key)?.title ?? "Generation";
+      const title = key === "practice-set" ? "Practice set" : (tools.find((t) => t.key === key)?.title ?? "Generation");
       setError(`${title} failed. ${errorMessage(cause)}`);
     } finally {
       setGenerating((current) => ({ ...current, [key]: false }));

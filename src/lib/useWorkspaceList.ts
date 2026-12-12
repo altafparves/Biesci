@@ -1,7 +1,7 @@
 "use client";
 
 // The list of workspaces: live from FastAPI, or the browser's saved copy when it cannot be reached.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createWorkspaceRemote,
   deleteWorkspaceRemote,
@@ -39,18 +39,41 @@ export function useWorkspaceList() {
   const local = useWorkspaces(mockWorkspaces);
   const [result, setResult] = useState<Result | null>(null);
 
-  const reload = useCallback(async () => setResult(await load()), []);
+  // Only the newest request may update the list. Without this, a slow older answer (for example the first
+  // load, still waiting while papers are processed) could arrive late and bring back a deleted or
+  // renamed workspace.
+  const requestId = useRef(0);
+  const reload = useCallback(async () => {
+    const mine = ++requestId.current;
+    const next = await load();
+    if (mine === requestId.current) setResult(next);
+  }, []);
 
   useEffect(() => {
     if (session === null) return;
-    let cancelled = false;
-    void load().then((next) => {
-      if (!cancelled) setResult(next);
-    });
+    void reload();
+  }, [session, reload]);
+
+  // Coming back to the page (browser Back restores it as it was, switching tabs) shows what it last
+  // knew, so fetch again instead of trusting that copy.
+  useEffect(() => {
+    if (session === null) return;
+    const refresh = () => void reload();
+    const onPageShow = (event: PageTransitionEvent) => event.persisted && refresh();
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      cancelled = true;
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [session]);
+  }, [session, reload]);
+
+  // Shows a change at once; the reload after the request makes the list match the server again.
+  const showNow = (change: (list: Workspace[]) => Workspace[]) => {
+    requestId.current++; // an answer already on its way no longer reflects this change
+    setResult((prev) => (prev && prev.status === "live" ? { ...prev, workspaces: change(prev.workspaces) } : prev));
+  };
 
   // An answer that belongs to a previous user is ignored.
   const current = result && result.session === session ? result : null;
@@ -79,8 +102,12 @@ export function useWorkspaceList() {
       local.update((list) => list.map((w) => (w.id === id ? { ...w, name } : w)));
       return;
     }
-    await renameWorkspaceRemote(id, name);
-    await reload();
+    showNow((list) => list.map((w) => (w.id === id ? { ...w, name } : w)));
+    try {
+      await renameWorkspaceRemote(id, name);
+    } finally {
+      await reload();
+    }
   }
 
   async function remove(id: string) {
@@ -88,8 +115,12 @@ export function useWorkspaceList() {
       local.update((list) => list.filter((w) => w.id !== id));
       return;
     }
-    await deleteWorkspaceRemote(id);
-    await reload();
+    showNow((list) => list.filter((w) => w.id !== id));
+    try {
+      await deleteWorkspaceRemote(id);
+    } finally {
+      await reload();
+    }
   }
 
   return {

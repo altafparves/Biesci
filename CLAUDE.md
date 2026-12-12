@@ -72,8 +72,8 @@ Biesci/
 
 ## 📋 ACTIVE RFC REVIEW (IF NOT YET SIGNED OFF)
 
-1. Read `README.md` Section 7 (`## 7. Team Review & Decision Log`).
-2. If Deva's sign-off is still incomplete, summarize the architecture options (`Option B: Full-Stack Next.js`, `Option C: Next.js + ASP.NET Core`, `Option D: Next.js + FastAPI`), ask Deva for his preferences, update Section 7 in `README.md`, and push to **`origin dev`** (NEVER `main`!).
+1. Read `docs/rfc-stack-decision.md` Section 7 (`## 7. Team Review & Decision Log`).
+2. If Deva's sign-off is still incomplete, summarize the architecture options (`Option B: Full-Stack Next.js`, `Option C: Next.js + ASP.NET Core`, `Option D: Next.js + FastAPI`), ask Deva for his preferences, update Section 7 in `docs/rfc-stack-decision.md`, and push to **`origin dev`** (NEVER `main`!).
 
 ---
 
