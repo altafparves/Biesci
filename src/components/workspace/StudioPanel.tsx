@@ -25,6 +25,7 @@ export function StudioPanel({
   locked?: boolean; // papers are still being uploaded, read or turned into insights
 }) {
   const hasFiles = ws.files.length > 0;
+  const hasContext = Boolean(ws.context.date?.trim() || ws.context.lecturer?.trim() || ws.context.syllabus?.trim());
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [generating, setGenerating] = useState<Record<string, boolean>>({});
   const anyBusy = Object.values(generating).some(Boolean);
@@ -91,7 +92,7 @@ export function StudioPanel({
       </p>
 
       {/* F5: shown after an upload until the user sets the exam context or skips it */}
-      {hasFiles && !locked && !promptDismissed && (
+      {hasFiles && !locked && !promptDismissed && !hasContext && (
         <div className="mt-4 rounded-2xl bg-warn-bg p-4">
           <p className="text-[11px] tracking-wide text-[#8a6d00]">UPLOAD COMPLETE</p>
           <p className="mt-1 text-[15px]">Which exam are you studying for?</p>

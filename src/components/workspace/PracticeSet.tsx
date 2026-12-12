@@ -175,6 +175,7 @@ export function PracticeSet({
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [showAll, setShowAll] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (questions.length === 0) return null;
@@ -191,10 +192,22 @@ export function PracticeSet({
             {questions.length} questions · {ratedCount} rated
           </p>
         </div>
-        <span className="rounded-full bg-bg px-3 py-1 text-[11px] text-muted">Generated today</span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-bg px-3 py-1 text-[11px] text-muted">Generated today</span>
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((v) => !v)}
+            className="shrink-0 cursor-pointer rounded-full border border-line/60 bg-bg px-3 py-1 text-[11px] font-medium text-muted transition hover:border-brand/40 hover:text-brand"
+          >
+            {collapsed ? "Show ⌄" : "Hide ⌃"}
+          </button>
+        </div>
       </div>
 
-      {error && (
+      {!collapsed && (
+        <>
+          {error && (
         <p role="alert" className="mt-3 text-[13px] text-[#b3392f]">
           {error}
         </p>
@@ -256,6 +269,8 @@ export function PracticeSet({
         >
           {showAll ? "Show fewer questions" : `Show all ${questions.length} questions`}
         </button>
+      )}
+        </>
       )}
     </section>
   );
