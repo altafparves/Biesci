@@ -20,7 +20,14 @@ from app.schemas.auth import (
 from app.services.plans import normalize_plan
 from app.services.workspace_service import DEMO_USER_ID, delete_workspace_service
 
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    description=(
+        "JWT access token returned by `POST /api/v1/auth/login` or `POST /api/v1/auth/register`. "
+        "Workspace endpoints also support unauthenticated demo-user fallback when no token is provided."
+    ),
+)
 _REVOKED_TOKENS: set[str] = set()
 
 

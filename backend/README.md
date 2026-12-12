@@ -1,15 +1,139 @@
-# Backend Service Directory (`backend/`)
+# Biesci Backend Service (`backend/`)
 
-This directory is dedicated to the **Biesci Backend Service** under our **Root-Frontend + `/backend` Subfolder Monorepo** architecture:
+FastAPI backend for **Biesci** under the **Root-Frontend + `/backend` Subfolder Monorepo** architecture:
 
-- **Frontend (`/` Root Directory):** `Next.js (App Router, TypeScript) + Tailwind CSS` — matching the structure scaffolded at the repository root (`src/`, `public/`, `package.json`, `next.config.ts`). Deploys natively to **Vercel** without changing the Root Directory setting.
-- **Backend (`/backend` Directory):** Fully isolated inside `backend/` so backend dependencies never conflict with root `node_modules` or `package.json`. Ready to host whichever backend option is finalized:
-  1. **Option D (FastAPI Python):** `backend/app/main.py`, `backend/requirements.txt`, `backend/Dockerfile` (Deployed to Render / Railway / Vercel Python Runtime).
-  2. **Option C (ASP.NET Core C#):** `backend/Biesci.Api/`, `backend/Biesci.Worker/` (Deployed to Render / Azure).
-  3. *(If **Option B Full-Stack Next.js** is chosen, routes live under `src/app/api/v1/*` and this `backend/` folder can be removed).*
+- **Frontend (`/` Root Directory):** Next.js (App Router, TypeScript) + Tailwind CSS.
+- **Backend (`/backend` Directory):** Isolated FastAPI + SQLModel Python service (`app/main.py`, `requirements.txt`, `Dockerfile`).
 
-> **CI/CD Ready:** `.github/workflows/ci.yml` automatically detects and validates `backend/` as soon as `requirements.txt` (FastAPI) or `.csproj` (.NET) is added.
+---
 
+## Interactive API Documentation (Swagger / ReDoc)
+
+Once the server is running, interactive API documentation is available at:
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| `GET /` | Service discovery JSON with links to docs & health endpoints |
+| `GET /docs` | **Swagger UI** (interactive request/response explorer with Bearer Auth) |
+| `GET /redoc` | **ReDoc** (clean reference documentation) |
+| `GET /openapi.json` | Raw **OpenAPI 3.x** JSON specification |
+
+---
+
+## Health Status & Probes
+
+| Endpoint | Purpose | Status Codes |
+| :--- | :--- | :--- |
+| `GET /api/v1/health` | Full health status: DB latency (`SELECT 1`), storage backend, active LLM provider, OpenRouter models, version, and uptime | `200 OK` (`ok`), `503 Service Unavailable` (`degraded`) |
+| `GET /api/v1/health/live` | Fast liveness probe with no external dependency calls | `200 OK` |
+| `GET /api/v1/health/ready` | Readiness probe verifying database connectivity | `200 OK` (`ok`), `503 Service Unavailable` (`degraded`) |
+
+Example `GET /api/v1/health` response:
+
+```json
+{
+  "status": "ok",
+  "service": "biesci-fastapi",
+  "version": "1.0.0",
+  "environment": "development",
+  "timestamp": "2026-12-11T07:30:00+00:00",
+  "uptimeSeconds": 12.45,
+  "activeLlmProvider": "heuristic",
+  "openrouterVisionModel": "google/gemini-2.5-flash-lite",
+  "openrouterReasoningModel": "deepseek/deepseek-v4.1-flash",
+  "openrouterEmbeddingModel": "qwen/qwen3-embedding-8b",
+  "checks": {
+    "database": { "status": "ok", "latencyMs": 0.42, "details": { "dialect": "sqlite" } },
+    "storage": { "status": "ok", "details": { "backend": "local" } },
+    "llm": { "status": "unconfigured", "details": { "provider": "heuristic", "mode": "heuristic-fallback" } }
+  }
+}
+```
+
+---
+
+## Local Development Setup
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # optional: configure DATABASE_URL, OPENROUTER_API_KEY, etc.
+uvicorn app.main:app --reload --port 8000
+```
+
+Run tests:
+
+```bash
+cd backend
+.venv/bin/pytest -v
+```
+
+Build & run with Docker:
+
+```bash
+cd backend
+docker build -t biesci-backend .
+docker run --rm -p 8000:8000 --env-file .env biesci-backend
+```
+
+---
+
+## Directory Structure
+
+```text
+backend/
+├── app/
+│   ├── main.py                # FastAPI app factory, OpenAPI metadata, CORS, lifespan
+│   ├── config.py              # Pydantic Settings (.env / environment variables)
+│   ├── api/
+│   │   ├── deps.py            # Shared route dependencies (workspace & export access)
+│   │   └── v1/                # Versioned REST & WebSocket routers (/api/v1/*)
+│   ├── schemas/               # Pydantic v2 camelCase request/response DTOs
+│   ├── services/              # Business logic (auth, ingestion, insights, practice, plans)
+│   ├── infrastructure/
+│   │   ├── db/                # SQLModel tables, session, seeding
+│   │   ├── ai/                # OpenRouter / Gemini / Groq / heuristic adapters
+│   │   └── storage/           # Supabase Storage with local .storage fallback
+│   └── worker/                # In-process job queue & WebSocket/SSE Processing Hub
+├── tests/                     # Pytest integration & unit test suite
+├── requirements.txt
+└── Dockerfile
+```
+
+---
+
+## Authentication & Error Conventions
+
+- **Bearer JWT:** Obtain tokens via `POST /api/v1/auth/register` or `POST /api/v1/auth/login`, then send `Authorization: Bearer <accessToken>`.
+- **Demo Fallback:** Workspace routes fall back to the seeded demo user (`user-deva-demo`) when no Bearer token is provided.
+- **Plan Enforcement (`402`):** Blocked actions return HTTP `402` with:
+  ```json
+  {"detail": {"code": "upgrade_required", "feature": "...", "requiredPlan": "cram", "message": "..."}}
+  ```
+
+---
+
+## API Endpoint Groups (`/api/v1`)
+
+| Tag | Base Prefix | Description |
+| :--- | :--- | :--- |
+| `health` | `/api/v1/health` | Service health, liveness, and readiness probes |
+| `auth` | `/api/v1/auth` | Register, login, refresh, logout, `/me` |
+| `users` | `/api/v1/users` | User profile & account deletion |
+| `plans` | `/api/v1/plans` | Public subscription plan catalog & limits |
+| `workspaces` | `/api/v1/workspaces` | Course workspace CRUD |
+| `exam-context` | `/api/v1/workspaces/{id}/exam-context` | Exam date, lecturer, syllabus context |
+| `sources` | `/api/v1/workspaces/{id}/sources` | Multi-file upload, OCR status, metadata, retry |
+| `questions` | `/api/v1/workspaces/{id}/questions` | Extracted questions & tag review |
+| `insights` | `/api/v1/workspaces/{id}/insights` | Topic Map, Lecturer Dossiers, Exam Predictions |
+| `practice-sets` | `/api/v1/workspaces/{id}/practice-sets` | Practice set generation, answers, ratings |
+| `search` | `/api/v1/search` | Cross-workspace question search |
+| `export` | `/api/v1/workspaces/{id}/export` | Workspace / account ZIP export |
+| `processing-hub` | `/api/v1/hubs/processing` | WebSocket, SSE stream, job & event inspection |
+
+---
 
 ## Subscription plans & the demo account
 
