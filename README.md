@@ -53,10 +53,10 @@ You can test Biesci immediately using one of the three seeded accounts below (on
 
 ## Team: Group Hallow
 
-| Member | Role | Focus Areas |
-|---|---|---|
-| **Altaf Parves Shua Ilham** | Backend & System Architect | Product and UI design direction, repo setup, branching workflow, system architecture, FastAPI backend, relational data model, AI/OCR extraction and tagging pipeline, insights engine, practice generator, hybrid search, ZIP export, subscription plans, CI/CD, and cloud infrastructure (Vercel, Supabase, Tencent Lighthouse VPS). |
-| **Deva Zukananda** | Frontend Developer | Figma-to-code implementation, landing page, auth screens, design tokens, 3-panel workspace UI (Sources, Insight Feed, Studio), Topic Map, Lecturer Dossier, Prediction, and Practice Set views. |
+| Member | NIM | Role | Email | Focus Areas |
+|---|---|---|---|---|
+| **Altaf Parves Shua Ilham** | `24/536741/TK/59565` | Backend & System Architect | altafparvesh@gmail.com | Product and UI design direction, repo setup, branching workflow, system architecture, FastAPI backend, relational data model, AI/OCR extraction and tagging pipeline, insights engine, practice generator, hybrid search, ZIP export, subscription plans, CI/CD, and cloud infrastructure (Vercel, Supabase, Tencent Lighthouse VPS). |
+| **Deva Zukananda** | `24/546873/TK/60780` | Frontend Developer | zukananda7@gmail.com | Figma-to-code implementation, landing page, auth screens, design tokens, 3-panel workspace UI (Sources, Insight Feed, Studio), Topic Map, Lecturer Dossier, Prediction, and Practice Set views. |
 
 ## Core Features
 
