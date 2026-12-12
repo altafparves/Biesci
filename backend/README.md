@@ -20,6 +20,7 @@ To run the demo as **Ace**:
 
 - The built-in demo user (`user-deva-demo`, used when no token is sent) is put on `DEMO_PLAN` (default `ace`) on every startup. Set `DEMO_PLAN=free|cram|ace` to change it.
 - To also promote registered accounts for a demo, set `DEMO_PLAN_EMAILS=alice@example.com,bob@example.com` (applied on startup).
+- To start **every new account** on a plan (for example so a lecturer trying the app gets everything open), set `DEFAULT_SIGNUP_PLAN=ace` and restart. The default is `free`; an unknown value falls back to `free`. It only affects accounts created afterwards, existing users keep their plan.
 - Or set one user directly: `UPDATE users SET plan = 'ace' WHERE email = 'you@example.com';`
 
 Existing databases are migrated automatically on startup (the new `users.plan`, `users.practice_month`, `users.practice_used` and `workspaces.prediction_runs` columns are added if missing).

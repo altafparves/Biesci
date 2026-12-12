@@ -181,3 +181,67 @@ def test_practice_sets_monthly_limit_and_reset(client):
         session.add(u)
         session.commit()
     assert client.post(url, json={"count": 2, "topics": []}, headers=h).status_code == 201
+
+
+# --- DEFAULT_SIGNUP_PLAN: the plan new accounts start on (demo/grading week: set to "ace") ---
+
+
+@pytest.fixture()
+def set_signup_plan(monkeypatch):
+    from app.config import get_settings
+
+    def _set(value):
+        monkeypatch.setenv("DEFAULT_SIGNUP_PLAN", value)
+        get_settings.cache_clear()
+
+    yield _set
+    monkeypatch.undo()
+    get_settings.cache_clear()
+
+
+def _plan_of(client, h):
+    return client.get("/api/v1/users/me", headers=h).json()["plan"]
+
+
+def test_new_accounts_start_on_free_by_default(client):
+    assert _plan_of(client, _user(client, "default@example.com")) == "free"
+
+
+def test_default_signup_plan_ace_applies_to_new_accounts(client, set_signup_plan):
+    set_signup_plan("ace")
+    h = _user(client, "ace-signup@example.com")
+    assert _plan_of(client, h) == "ace"
+    login = client.post("/api/v1/auth/login", json={"email": "ace-signup@example.com", "password": "Password12345"})
+    assert login.status_code == 200
+    assert login.json()["user"]["plan"] == "ace"
+    # Ace really unlocks things: more than the 2 workspaces the Free plan allows.
+    for i in range(3):
+        assert _ws(client, h, f"Course {i}").status_code in (200, 201)
+
+
+def test_unknown_default_signup_plan_falls_back_to_free(client, set_signup_plan):
+    set_signup_plan("platinum")
+    assert _plan_of(client, _user(client, "bogus@example.com")) == "free"
+
+
+def test_changing_default_signup_plan_does_not_touch_existing_accounts(client, set_signup_plan):
+    h = _user(client, "before@example.com")
+    set_signup_plan("ace")
+    assert _plan_of(client, h) == "free"
+    assert _plan_of(client, _user(client, "after@example.com")) == "ace"
+
+
+def test_default_signup_plan_applies_to_accounts_created_from_a_supabase_token(client, set_signup_plan):
+    import jwt
+    from app.config import get_settings
+    from app.infrastructure.db.session import get_engine
+    from app.services.auth_service import resolve_user_from_token
+
+    set_signup_plan("ace")
+    token = jwt.encode(
+        {"sub": "sb-user-1", "email": "bridge@example.com", "user_metadata": {"full_name": "Bridge"}},
+        get_settings().jwt_secret_key,
+        algorithm="HS256",
+    )
+    with Session(get_engine()) as session:
+        assert resolve_user_from_token(session, token).plan == "ace"
