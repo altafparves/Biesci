@@ -290,8 +290,10 @@ export async function searchAcrossWorkspaces(
     // The query is embedded by a language model, so allow more than the default.
     return await apiFetch<SearchResult[]>(`/search?${params.toString()}`, {}, 40_000);
   } catch (error) {
-    // Sample results only stand in for an unreachable server, never for a refused request.
-    return isOffline(error) ? fallbackSearchMock(query) : [];
+    // Sample results only stand in for an unreachable server. A refused or failed request is
+    // reported to the caller so the UI can say the search failed instead of "no matches".
+    if (isOffline(error)) return fallbackSearchMock(query);
+    throw error;
   }
 }
 

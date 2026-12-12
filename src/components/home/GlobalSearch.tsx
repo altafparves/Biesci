@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { searchAcrossWorkspaces } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { errorMessage, searchAcrossWorkspaces } from "@/lib/api";
 import type { SearchResult } from "@/lib/types";
 
 type FilterKey = "Course" | "Topic" | "Year" | "Lecturer";
@@ -23,23 +23,51 @@ function fieldOf(result: SearchResult, filter: FilterKey): string {
   }
 }
 
+const DEBOUNCE_MS = 300;
+
 // F11: search questions and insights across every workspace.
 export function GlobalSearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
+  // The query the results belong to. While it differs from what is typed, the answer is still pending.
+  const [answeredFor, setAnsweredFor] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterKey | null>(null);
   const [open, setOpen] = useState(false);
   const latest = useRef("");
 
-  async function runSearch(text: string) {
+  // Search once typing pauses. Each answer is checked against the latest query, so a slow answer to an
+  // older query can never replace (or be mistaken for) the answer to the current one.
+  useEffect(() => {
+    const text = query.trim();
+    latest.current = text;
+    if (!text) return;
+    const timer = window.setTimeout(() => {
+      searchAcrossWorkspaces(text).then(
+        (found) => {
+          if (latest.current !== text) return;
+          setResults(found);
+          setFailure(null);
+          setAnsweredFor(text);
+        },
+        (error) => {
+          if (latest.current !== text) return;
+          setResults([]);
+          setFailure(errorMessage(error));
+          setAnsweredFor(text);
+        },
+      );
+    }, DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  function runSearch(text: string) {
     setQuery(text);
     setOpen(true);
-    latest.current = text;
-    const found = await searchAcrossWorkspaces(text);
-    if (latest.current === text) setResults(found); // ignore answers to an older query
   }
 
   const needle = query.trim().toLowerCase();
+  const searching = needle !== "" && answeredFor.toLowerCase() !== needle;
   const visible = filter ? results.filter((r) => fieldOf(r, filter).toLowerCase().includes(needle)) : results;
 
   return (
@@ -94,6 +122,14 @@ export function GlobalSearch() {
 
           {needle === "" ? (
             <p className="mt-3 text-[13px] text-muted">Type to search all your workspaces.</p>
+          ) : searching ? (
+            <p role="status" className="mt-3 text-[13px] text-muted">
+              Searching…
+            </p>
+          ) : failure ? (
+            <p role="alert" className="mt-3 text-[13px] text-[#b3392f]">
+              Search failed. {failure}
+            </p>
           ) : visible.length === 0 ? (
             <p className="mt-3 text-[13px] text-muted">
               No matches for “{query.trim()}”{filter ? ` in ${filter.toLowerCase()}` : ""}.
