@@ -10,6 +10,17 @@ export const LINKS = {
 
 export const TEAM: { name: string; role: string; focus: string[] }[] = [
   {
+    name: "Altaf Parves Shua Ilham",
+    role: "Technical Lead & Architect",
+    focus: [
+      "Product & UI design direction, repository setup, branching workflow, and system architecture",
+      "FastAPI backend, relational data model, workspace isolation, and REST/WebSocket APIs",
+      "AI/OCR extraction and topic-tagging pipeline with low-confidence review gate",
+      "Insights engine, practice generator, hybrid search, ZIP export, and subscription plans",
+      "CI/CD pipeline (GitHub Actions) and cloud infrastructure (Vercel, Supabase, Tencent Lighthouse VPS)",
+    ],
+  },
+  {
     name: "Deva Zukananda",
     role: "Frontend Developer",
     focus: [
@@ -18,24 +29,15 @@ export const TEAM: { name: string; role: string; focus: string[] }[] = [
       "Topic Map, Lecturer Dossier, Prediction and Practice Set views",
     ],
   },
-  {
-    name: "Altaf Parves Shua Ilham",
-    role: "Backend Developer & AI/OCR Pipeline",
-    focus: [
-      "FastAPI service, relational data model and workspace isolation",
-      "OCR and AI topic-tagging pipeline with low-confidence review gate",
-      "Insights engine, practice generator, search, ZIP export and subscription plans",
-      "CI/CD pipeline and VPS hosting",
-    ],
-  },
 ];
 
 export const STACK: { layer: string; tech: string }[] = [
   { layer: "Frontend", tech: "Next.js (App Router), React, TypeScript, Tailwind CSS" },
   { layer: "Frontend hosting", tech: "Vercel (preview on every PR, production from main)" },
   { layer: "Backend", tech: "FastAPI (Python), SQLModel, Pydantic" },
+  { layer: "Database & Storage", tech: "Supabase (PostgreSQL, Auth, Storage bucket exam-papers with local fallback)" },
   { layer: "AI / OCR", tech: "OpenRouter LLMs with failover, embeddings for hybrid search" },
-  { layer: "Backend hosting", tech: "Docker on a VPS with a public HTTPS domain" },
+  { layer: "Backend hosting", tech: "Tencent Lighthouse VPS (Docker, Caddy HTTPS)" },
   { layer: "Quality", tech: "GitHub Actions (lint, typecheck, build, pytest), protected main branch" },
   { layer: "Design", tech: "Figma design system, Instrument Serif and Instrument Sans" },
 ];
